@@ -273,6 +273,31 @@ function detectDigest(value: string): Detection | null {
   };
 }
 
+/**
+ * One line of `sha256sum`, `shasum` or `md5sum` output: a digest, two spaces
+ * (or a space and `*` for binary mode), then the file name. Only the digest
+ * goes to the checker; the file name rides along as a hint. A name with a
+ * space in it must end in an extension or contain a path, so a sentence that
+ * happens to start with a digest is not read as a file name.
+ */
+const CHECKSUM_LINE = /^([0-9a-f]+)(?: {2}| \*)(\S.*)$/i;
+
+function detectChecksumLine(value: string): Detection | null {
+  const match = CHECKSUM_LINE.exec(value);
+  if (!match) return null;
+  const [, digest, file] = match;
+  const algorithm = HEX_DIGESTS[digest.length];
+  if (!algorithm) return null;
+  if (/\s/.test(file) && !/\.[A-Za-z0-9]{1,10}$/.test(file) && !file.includes("/")) return null;
+  return {
+    kind: "checksum",
+    what: `${algorithm} checksum`,
+    detail: algorithm === "MD5" ? "the checker can't compute MD5" : truncate(file, 40),
+    href: "/tools/hash/",
+    params: { expected: digest, file },
+  };
+}
+
 function detectRegexLiteral(value: string): Detection | null {
   const match = /^\/(.+)\/([dgimsuvy]*)$/.exec(value);
   if (!match || value.includes("\n")) return null;
@@ -590,6 +615,7 @@ export function detect(input: string): DetectionResult {
     add(detectTimestamp(value));
     add(detectColor(value));
     add(detectDigest(value));
+    add(detectChecksumLine(value));
     add(detectCron(value));
     add(detectRegexLiteral(value));
     add(detectUrl(value));

@@ -22,6 +22,10 @@ type Mode = "text" | "file";
 type Algorithm = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
 
 const ALGORITHMS: Algorithm[] = ["SHA-1", "SHA-256", "SHA-384", "SHA-512"];
+/** Which algorithm a hex digest of this length came from. */
+const BY_HEX_LENGTH: Record<number, Algorithm> = { 40: "SHA-1", 64: "SHA-256", 96: "SHA-384", 128: "SHA-512" };
+const MD5_HEX_LENGTH = 32;
+const EXPECTED_HINT = "Spaces are ignored. Match is case-insensitive. A sha256sum line works too.";
 /** Where older versions kept the text. It is treated as secret, so no longer stored. */
 const STORAGE_KEY = "sdt:hash:text";
 const SAMPLE_TEXT = "The quick brown fox jumps over the lazy dog";
@@ -76,6 +80,8 @@ export default function HashClient() {
   const [error, setError] = useState<string | null>(null);
   const [upperCase, setUpperCase] = useState(false);
   const [expected, setExpected] = useState("");
+  // The file name from a pasted sha256sum line, shown while the tool waits for that file.
+  const [awaitedFile, setAwaitedFile] = useState<string | null>(null);
 
   // Text or an expected digest pasted into the home slot arrives as a one-shot
   // handoff. It never travels in a URL, so there is still no share link here.
@@ -92,6 +98,13 @@ export default function HashClient() {
       setText(handed.text);
     }
     if (typeof handed.expected === "string") setExpected(handed.expected);
+    // Wait for the file only when the digest is one this tool can compute.
+    const checkable =
+      typeof handed.expected === "string" && expectedDigest(handed.expected).length in BY_HEX_LENGTH;
+    if (checkable && typeof handed.file === "string" && handed.file !== "") {
+      setMode("file");
+      setAwaitedFile(handed.file);
+    }
   }, []);
 
   const genRef = useRef(0);
@@ -179,6 +192,7 @@ export default function HashClient() {
     setFile(null);
     setFileBuffer(null);
     setExpected("");
+    setAwaitedFile(null);
     setUpperCase(false);
     setError(null);
     setMode("text");
@@ -187,11 +201,20 @@ export default function HashClient() {
   const verify = useMemo(() => {
     const norm = expectedDigest(expected);
     const hasExpected = norm.length > 0;
+    const isHex = /^[0-9a-f]+$/.test(norm);
+    const algorithm = isHex ? (BY_HEX_LENGTH[norm.length] ?? null) : null;
+    const isMd5 = isHex && norm.length === MD5_HEX_LENGTH;
     const matched =
       hasExpected &&
       ALGORITHMS.some((alg) => digests[alg].toLowerCase() === norm);
-    return { hasExpected, matched };
+    return { hasExpected, matched, algorithm, isMd5 };
   }, [expected, digests]);
+
+  const expectedHint = verify.isMd5
+    ? "32 hex characters is an MD5 digest. This tool doesn't compute MD5, so it can't check this one."
+    : verify.algorithm
+      ? `${expectedDigest(expected).length} hex characters, so this checks against ${verify.algorithm}.`
+      : EXPECTED_HINT;
 
   const hasAnyDigest = useMemo(
     () => ALGORITHMS.some((alg) => digests[alg] !== ""),
@@ -289,6 +312,15 @@ export default function HashClient() {
                         Remove
                       </Button>
                     </div>
+                  ) : awaitedFile ? (
+                    <>
+                      <span className="text-sm font-semibold text-foreground">
+                        Drop <span className="break-all font-mono">{awaitedFile}</span> here
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        or choose Import file to browse
+                      </span>
+                    </>
                   ) : (
                     <>
                       <span className="text-sm font-semibold text-foreground">
@@ -347,10 +379,10 @@ export default function HashClient() {
           <Field
             label="Expected digest"
             htmlFor="hash-expected"
-            hint="Spaces are ignored. Match is case-insensitive. A sha256sum line works too."
+            hint={expectedHint}
             action={
               <>
-                {verify.hasExpected && hasAnyDigest && !pending ? (
+                {verify.hasExpected && !verify.isMd5 && hasAnyDigest && !pending ? (
                   verify.matched ? (
                     <Badge className="border-rp-foam bg-rp-foam/10 text-foreground">
                       Match
@@ -360,7 +392,9 @@ export default function HashClient() {
                   )
                 ) : null}
                 <span className="sr-only" role="status" aria-live="polite">
-                  {verify.hasExpected
+                  {verify.isMd5
+                    ? "MD5 can't be checked here."
+                    : verify.hasExpected
                     ? pending || !hasAnyDigest
                       ? "Waiting for digests before verification."
                       : verify.matched
