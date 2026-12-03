@@ -4,6 +4,8 @@ Browser dev tools that run on your own machine, with no accounts and no backend.
 
 [Live site](https://dev-tools.helloworldfirm.com)
 
+![The home page: a paste box beside the headline, and the 15 tools laid out as keys on a keyboard rack](docs/bench.png)
+
 ## Tools
 
 There are 15 tools in here: API snippets for cURL, Python requests, and JS fetch, a Mermaid editor, a SQLite WASM playground, a regex tester, and text diff. There's also UUID/ULID generation, cron explanations, URL and Base64 encoding, QR codes, JSON/YAML/CSV conversion, OpenAPI and JSON Schema validation, JWT decoding and signing, file hashing, HMACs, Markdown preview, color contrast, and a query string editor. Most editors take dropped files and have keyboard shortcuts, and any tool you've opened before works offline through the service worker.
