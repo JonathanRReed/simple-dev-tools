@@ -13,7 +13,12 @@ function fakeWindow(pathname: string) {
   return (globalThis as unknown as { window: { location: { pathname: string } } }).window;
 }
 
-beforeEach(() => {
+// Test files share one copy of the handoff module, so a handoff read by an earlier file can still be
+// remembered here. Reading from a route nobody hands off to forgets it.
+beforeEach(async () => {
+  const { readHandoff } = await import('../../src/lib/handoff');
+  fakeWindow('/no-such-route/');
+  readHandoff();
   delete (globalThis as { window?: unknown }).window;
 });
 
