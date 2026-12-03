@@ -24,6 +24,9 @@ type Format = "json" | "yaml" | "csv";
 
 const STORAGE_KEY = "sdt:json:source";
 const SOURCE_FORMAT_KEY = "sdt:json:source-format";
+// The source format is restored with the source it describes.
+const SOURCE_COMPANIONS = { [SOURCE_FORMAT_KEY]: "json" };
+const SOURCE_FORMAT_OPTIONS = { companion: true };
 const TARGET_FORMAT_KEY = "sdt:json:target-format";
 
 function isFormat(value: string): value is Format {
@@ -133,8 +136,8 @@ function serialize(value: unknown, format: Format, verb?: string): string {
 /* ------------------------------------------------------------------ */
 
 export default function JsonClient() {
-  const [source, setSource, clearSource, loadSource] = useStoredState(STORAGE_KEY, "");
-  const [storedSourceFormat, setSourceFormat, clearSourceFormat, loadSourceFormat] = useStoredState(SOURCE_FORMAT_KEY, "json");
+  const [source, setSource, clearSource, loadSource] = useStoredState(STORAGE_KEY, "", { companions: SOURCE_COMPANIONS });
+  const [storedSourceFormat, setSourceFormat, clearSourceFormat, loadSourceFormat] = useStoredState(SOURCE_FORMAT_KEY, "json", SOURCE_FORMAT_OPTIONS);
   const [storedTargetFormat, setTargetFormat, clearTargetFormat] = useStoredState(TARGET_FORMAT_KEY, "yaml");
   const sourceFormat: Format = isFormat(storedSourceFormat) ? storedSourceFormat : "json";
   const targetFormat: Format = isFormat(storedTargetFormat) ? storedTargetFormat : "yaml";
@@ -144,6 +147,7 @@ export default function JsonClient() {
   useEffect(() => {
     const params = readShareParams();
     if (!params) return;
+    // The source first: it sets aside the saved source together with its format.
     if (typeof params.src === "string") loadSource(params.src);
     if (typeof params.sf === "string" && isFormat(params.sf)) {
       loadSourceFormat(params.sf);

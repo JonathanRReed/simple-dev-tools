@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useDisplacedDraft } from "@/hooks/displaced-draft";
+import { useDisplacedDraft, type DisplacedDraftOptions } from "@/hooks/displaced-draft";
 
 /** How long to wait after the last keystroke before writing to localStorage. */
 const PERSIST_DELAY_MS = 300;
@@ -22,12 +22,15 @@ const PERSIST_DELAY_MS = 300;
  *
  * The fourth element, `load`, is for text arriving from a share link or a
  * launcher handoff: it sets the value like the setter but keeps the visitor's
- * saved draft so the tool can offer it back (see displaced-draft). Resetting
- * the value to `initialValue`, or calling `clear`, forgets that draft.
+ * saved draft so the tool can offer it back (see displaced-draft). Only
+ * `clear` (the tool's Reset) forgets that draft; editing the value, even back
+ * to `initialValue`, keeps it on offer. `options` names companion settings
+ * restored with the text, or marks this value as such a companion.
  */
 export function useStoredState(
   key: string,
-  initialValue: string
+  initialValue: string,
+  options?: DisplacedDraftOptions
 ): [string, (value: string) => void, () => void, (incoming: string) => void] {
   const [value, setValue] = useState(initialValue);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -37,7 +40,7 @@ export function useStoredState(
     timer.current = null;
     pending.current = null;
     setValue(restored);
-  });
+  }, options);
 
   const flush = useCallback(() => {
     if (timer.current) {
@@ -79,13 +82,11 @@ export function useStoredState(
   const update = useCallback(
     (next: string) => {
       setValue(next);
-      // Clearing the field back to its default is a reset: forget any kept draft.
-      if (next === initialValue) drop();
       pending.current = { key, value: next };
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(flush, PERSIST_DELAY_MS);
     },
-    [key, flush, initialValue, drop]
+    [key, flush]
   );
 
   const load = useCallback(

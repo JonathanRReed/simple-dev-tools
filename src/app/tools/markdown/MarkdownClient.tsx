@@ -218,7 +218,7 @@ ${body}
 }
 
 export default function MarkdownClient() {
-  const [source, setSource, , loadSource] = useStoredState(STORAGE_KEY, "");
+  const [source, setSource, clearSource, loadSource] = useStoredState(STORAGE_KEY, "");
   // The wait grows with the document so typing in a large one is not blocked
   // by a full re-render after every key.
   const debouncedSource = useDebounced(source, markdownRenderDelay(source.length));
@@ -308,7 +308,8 @@ export default function MarkdownClient() {
   );
 
   const handleSample = () => setSource(SAMPLE);
-  const handleReset = () => setSource("");
+  // Reset also forgets a draft a link or paste set aside.
+  const handleReset = () => clearSource();
 
   const handleDownload = useCallback(() => {
     if (!sanitizedHtml) return;

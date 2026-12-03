@@ -111,14 +111,88 @@ export function decodeShareState(encoded: string): ShareParams | null {
   return null;
 }
 
+/* ---------- one read per arrival ---------- */
+
+/**
+ * A share link stays in the address bar after it is read, so a reload, or a
+ * Back press that lands on it again, would load it over what the visitor has
+ * typed since. Each arrival is remembered: by its history entry where the
+ * Navigation API exists (a reload keeps the entry, a new visit gets a new one),
+ * otherwise by the page's navigation type. The list lives in sessionStorage,
+ * which outlives a reload but not the tab.
+ */
+const ARRIVALS_KEY = "sdt:share-arrivals";
+const MAX_ARRIVALS = 20;
+/** Links read by this document, for remounts during client-side navigation. */
+const readInDocument = new WeakMap<object, Set<string>>();
+
+type ArrivalWindow = {
+  navigation?: { currentEntry?: { key?: string } | null };
+  performance?: { getEntriesByType?: (type: string) => ArrayLike<{ type?: string }> };
+};
+
+/** Length plus a 32-bit FNV-1a hash: a short stand-in for a long link. */
+function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${text.length}:${(hash >>> 0).toString(36)}`;
+}
+
+function entryKey(): string | null {
+  try {
+    return (window as unknown as ArrivalWindow).navigation?.currentEntry?.key ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function pageWasReloaded(): boolean {
+  try {
+    const type = (window as unknown as ArrivalWindow).performance?.getEntriesByType?.("navigation")?.[0]?.type;
+    return type === "reload" || type === "back_forward";
+  } catch {
+    return false;
+  }
+}
+
+/** True the first time this arrival reads `hash`; false on a reload or a repeat read. */
+function firstReadOfArrival(hash: string): boolean {
+  const entry = entryKey();
+  const mark = `${window.location.pathname}|${entry ?? ""}|${fingerprint(hash)}`;
+  let seenHere = readInDocument.get(window);
+  if (!seenHere) readInDocument.set(window, (seenHere = new Set()));
+  if (seenHere.has(mark)) return false;
+  seenHere.add(mark);
+  let seen: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(ARRIVALS_KEY) ?? "[]");
+    if (Array.isArray(parsed)) seen = parsed.filter((item): item is string => typeof item === "string");
+  } catch {
+    /* blocked or unreadable: only this document remembers */
+  }
+  // With an entry key, the same mark means the same history entry.
+  if (seen.includes(mark) && (entry !== null || pageWasReloaded())) return false;
+  try {
+    const next = [...seen.filter((item) => item !== mark), mark].slice(-MAX_ARRIVALS);
+    window.sessionStorage.setItem(ARRIVALS_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
 /**
  * Read state addressed to this page: a share link in the location hash
- * (`#s=…`) if there is one, otherwise a pending handoff. Synchronous.
+ * (`#s=…`) if this arrival has not read it yet, otherwise a pending handoff.
+ * Synchronous.
  */
 export function readShareParams(): ShareParams | null {
   if (typeof window === "undefined") return null;
   const hash = window.location.hash;
-  if (hash.startsWith("#s=")) return decodeShareState(hash.slice(3));
+  if (hash.startsWith("#s=") && firstReadOfArrival(hash)) return decodeShareState(hash.slice(3));
   return readHandoff();
 }
 

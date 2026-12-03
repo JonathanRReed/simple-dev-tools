@@ -93,7 +93,7 @@ function clampZoom(value: number): number {
 }
 
 export default function MermaidClient() {
-  const [code, setCode, , loadCode] = useStoredState(STORAGE_KEY, DEFAULT_CODE);
+  const [code, setCode, clearCode, loadCode] = useStoredState(STORAGE_KEY, DEFAULT_CODE);
   const [error, setError] = useState<string | null>(null);
   const [mermaid, setMermaid] = useState<MermaidModule["default"] | null>(null);
   const [hasDiagram, setHasDiagram] = useState(false);
@@ -264,8 +264,9 @@ export default function MermaidClient() {
     e.target.value = "";
   };
 
+  // Reset also forgets a draft a link or paste set aside.
   const handleReset = () => {
-    setCode(DEFAULT_CODE);
+    clearCode();
   };
 
   const handleZoomIn = () => setZoom((z) => clampZoom(z + ZOOM_STEP));

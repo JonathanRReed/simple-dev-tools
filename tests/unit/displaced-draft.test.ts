@@ -4,6 +4,7 @@ import {
   dropDisplacedDraft,
   keepDisplacedDraft,
   previousDraftKey,
+  takeCompanionDrafts,
   takeDisplacedDraft,
 } from '../../src/hooks/displaced-draft';
 
@@ -77,5 +78,53 @@ describe('a link or paste does not destroy the saved draft', () => {
     dropDisplacedDraft(storage, KEY);
     expect(storage.getItem(previousDraftKey(KEY))).toBeNull();
     expect(takeDisplacedDraft(storage, KEY)).toBeNull();
+  });
+});
+
+describe('a field restored together with its settings', () => {
+  const TEXT = 'sdt:timestamp:input';
+  const UNIT = 'sdt:timestamp:unit';
+
+  test('a companion setting left at its default is kept with the draft and comes back with it', () => {
+    // The unit was never changed, so nothing is stored for it: it was Auto.
+    const storage = memoryStorage({ [TEXT]: '2024-03-14T15:09:26Z' });
+    keepDisplacedDraft(storage, TEXT, '100', '', undefined, { [UNIT]: 'auto' });
+    // The link then sets its own unit.
+    storage.setItem(UNIT, 'seconds');
+    expect(takeDisplacedDraft(storage, TEXT)).toBe('2024-03-14T15:09:26Z');
+    expect(takeCompanionDrafts(storage, [UNIT])).toEqual({ [UNIT]: 'auto' });
+    expect(storage.getItem(UNIT)).toBe('auto');
+    expect(storage.getItem(previousDraftKey(UNIT))).toBeNull();
+  });
+
+  test('a JSON source format that was the default comes back after a CSV link', () => {
+    const SRC = 'sdt:json:source';
+    const SF = 'sdt:json:source-format';
+    const storage = memoryStorage({ [SRC]: '{"a":1}', [SF]: 'json' });
+    keepDisplacedDraft(storage, SRC, 'a,b\n1,2', '', undefined, { [SF]: 'json' });
+    storage.setItem(SF, 'csv');
+    takeDisplacedDraft(storage, SRC);
+    expect(takeCompanionDrafts(storage, [SF])).toEqual({ [SF]: 'json' });
+  });
+
+  test('companions are not captured when the text itself had nothing worth keeping', () => {
+    const storage = memoryStorage({ [UNIT]: 'milliseconds' });
+    expect(keepDisplacedDraft(storage, TEXT, '100', '', undefined, { [UNIT]: 'auto' })).toBeNull();
+    expect(storage.getItem(previousDraftKey(UNIT))).toBeNull();
+  });
+
+  test('a second link before any edit keeps the settings from before the first', () => {
+    const storage = memoryStorage({ [TEXT]: 'mine', [UNIT]: 'milliseconds' });
+    keepDisplacedDraft(storage, TEXT, 'link one', '', undefined, { [UNIT]: 'auto' });
+    storage.setItem(UNIT, 'seconds');
+    keepDisplacedDraft(storage, TEXT, 'link two', '', undefined, { [UNIT]: 'auto' });
+    expect(storage.getItem(previousDraftKey(UNIT))).toBe('milliseconds');
+  });
+
+  test('reset forgets the companions too', () => {
+    const storage = memoryStorage({ [TEXT]: 'mine' });
+    keepDisplacedDraft(storage, TEXT, 'link', '', undefined, { [UNIT]: 'auto' });
+    dropDisplacedDraft(storage, TEXT, [UNIT]);
+    expect(storage.getItem(previousDraftKey(UNIT))).toBeNull();
   });
 });

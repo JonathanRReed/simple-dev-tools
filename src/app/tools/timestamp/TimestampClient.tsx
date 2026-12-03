@@ -21,6 +21,10 @@ import { useStoredState } from "@/hooks/use-stored-state";
 /** localStorage key for the last input string. Settings/input only — never
  *  secrets. Guarded for static export (typeof window + try/catch). */
 const STORAGE_KEY = "sdt:timestamp:input";
+const UNIT_KEY = "sdt:timestamp:unit";
+// The unit is restored with the input it was read under.
+const INPUT_COMPANIONS = { [UNIT_KEY]: "auto" };
+const UNIT_OPTIONS = { companion: true };
 
 /** A fixed, unambiguous example used by the "Sample" button. */
 const SAMPLE_INPUT = "2024-03-14T15:09:26.535Z";
@@ -149,8 +153,8 @@ const DETECTION_LABEL: Record<Detection, string> = {
 };
 
 export default function TimestampClient() {
-  const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "");
-  const [storedUnit, setUnit, clearUnit, loadUnit] = useStoredState("sdt:timestamp:unit", "auto");
+  const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "", { companions: INPUT_COMPANIONS });
+  const [storedUnit, setUnit, clearUnit, loadUnit] = useStoredState(UNIT_KEY, "auto", UNIT_OPTIONS);
   const unit: TimestampUnit = (TIMESTAMP_UNITS as readonly string[]).includes(storedUnit) ? (storedUnit as TimestampUnit) : "auto";
   // A monotonically-updated clock so relative time stays fresh while idle.
   const [now, setNow] = useState<number>(() => Date.now());
@@ -165,8 +169,9 @@ export default function TimestampClient() {
   useEffect(() => {
     const params = readShareParams();
     if (params) {
-      if ((TIMESTAMP_UNITS as readonly string[]).includes(params.unit)) loadUnit(params.unit);
+      // The input first: it sets aside the saved input together with its unit.
       if (typeof params.v === "string") loadInput(params.v);
+      if ((TIMESTAMP_UNITS as readonly string[]).includes(params.unit)) loadUnit(params.unit);
       if (
         typeof params.tz === "string" &&
         params.tz !== "" &&
