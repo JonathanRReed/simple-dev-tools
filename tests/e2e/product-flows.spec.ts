@@ -14,7 +14,7 @@ test('catalog, search, and theme controls work', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: /^Search or paste/ }).click();
   await page.getByPlaceholder(/Search tools/).fill('security');
   await page.getByRole('option', { name: /Security & Tokens/ }).click();
   await expect(page).toHaveURL(/\/studio\/security\/$/);
