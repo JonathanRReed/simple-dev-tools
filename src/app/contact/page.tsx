@@ -5,15 +5,16 @@ import PageHeader from "@/components/layout/PageHeader";
 import PageSection from "@/components/layout/PageSection";
 import ToolPage from "@/components/layout/ToolPage";
 import { siteConfig } from "@/lib/site";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Contact",
   description:
     "Reach Jonathan R. Reed or Hello.World Consulting with bug reports, feedback, or questions about Simple Dev Tools.",
   alternates: {
     canonical: "/contact/",
   },
-};
+});
 
 const contactCards = [
   { label: "Consulting", name: siteConfig.provider.name, href: siteConfig.provider.url },

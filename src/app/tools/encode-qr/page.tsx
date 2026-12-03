@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import EncodeQrClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Encoders & QR",
   description:
     "Encode and decode URLs or Base64 text, or make PNG and SVG QR codes with custom size and error correction.",
   alternates: {
     canonical: "/tools/encode-qr/",
   },
-};
+});
 
 export default function EncodeQrPage() {
   return (

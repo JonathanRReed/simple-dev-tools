@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import JsonClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "JSON Workbench",
   description:
     "Format, validate, and convert between JSON, YAML, and CSV, or query nested values by path.",
   alternates: {
     canonical: "/tools/json/",
   },
-};
+});
 
 export default function JsonPage() {
   return (

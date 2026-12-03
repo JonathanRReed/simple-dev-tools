@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import ColorClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Color & Contrast",
   description:
     "Convert CSS colors between HEX, RGB, HSL, and OKLCH, generate tints and shades, and test WCAG contrast.",
   alternates: {
     canonical: "/tools/color/",
   },
-};
+});
 
 export default function ColorPage() {
   return (

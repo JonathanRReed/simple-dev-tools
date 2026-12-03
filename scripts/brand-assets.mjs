@@ -75,7 +75,7 @@ async function fontFace(file, family, extra) {
 
 const TOOLS = [
   'API Snippets', 'Query Strings', 'Encoders & QR', 'JSON', 'SQLite',
-  'Schemas', 'Regex', 'Text Diff', 'Markdown', 'Timestamps',
+  'Schemas', 'Regex', 'Text Diff', 'Mark\u00addown', 'Time\u00adstamps',
   'IDs & Cron', 'Tokens', 'File Hashes', 'Mermaid', 'Color',
 ];
 const TOOL_HUES = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5];
@@ -110,7 +110,7 @@ p{margin-top:26px;font-size:25px;line-height:1.42;color:${PALETTE.muted};max-wid
 .top{display:flex;justify-content:space-between;align-items:center}
 .top i{display:block;width:22px;height:22px;border-radius:7px}
 .top b{font:600 14px "Atkinson Mono",monospace;color:${PALETTE.muted}}
-.key span{font-size:15.5px;font-weight:600;line-height:1.15}
+.key span{font-size:15.5px;font-weight:600;line-height:1.15;hyphens:manual}
 </style></head><body>
 <div>
   <div class="brand">${markSvg({ size: 44 })}Simple Dev Tools</div>
@@ -162,6 +162,17 @@ try {
   await page.setViewportSize({ width: 1200, height: 630 });
   await page.setContent(await socialCardHtml());
   await page.evaluate(() => document.fonts.ready);
+  // Long single words carry a soft hyphen above, so they break like the
+  // two-word labels. Anything that still runs past its key gets narrower type.
+  await page.evaluate(() => {
+    for (const label of document.querySelectorAll('.key span')) {
+      let size = 15.5;
+      while (label.scrollWidth > label.clientWidth && size > 11) {
+        size -= 0.5;
+        label.style.fontSize = `${size}px`;
+      }
+    }
+  });
   await writeFile(new URL('og-image.png', publicDir), await page.screenshot());
 
   console.log(`Brand assets written to ${fileURLToPath(publicDir)}`);

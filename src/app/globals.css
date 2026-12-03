@@ -204,14 +204,14 @@
   --ring: 267 57% 78%;
 
   /* Syntax tokens: solved for >=4.5:1 on every surface code can sit on. */
-  --code-comment: #89859f;
+  --code-comment: #8b87a0;
   --code-punctuation: #908caa;
   --code-keyword: #c4a7e7;
   --code-string: #9ccfd8;
   --code-number: #f6c177;
   --code-operator: #ebbcba;
   --code-function: #eb6f92;
-  --code-tag: #3d91b2;
+  --code-tag: #3e94b5;
 }
 
 :root[data-theme="moon"] {
@@ -257,14 +257,14 @@
   --ring: 267 57% 78%;
 
   /* Syntax tokens: solved for >=4.5:1 on every surface code can sit on. */
-  --code-comment: #9390a7;
-  --code-punctuation: #938fac;
+  --code-comment: #9592a8;
+  --code-punctuation: #9591ad;
   --code-keyword: #c4a7e7;
   --code-string: #9ccfd8;
   --code-number: #f6c177;
   --code-operator: #ea9a97;
   --code-function: #eb6f92;
-  --code-tag: #479cbe;
+  --code-tag: #4a9ebf;
 }
 
 :root[data-theme="dawn"] {
@@ -278,13 +278,13 @@
   --rp-gold: #ea9d34;
   --rp-rose: #d7827e;
   --rp-pine: #286983;
-  --rp-foam: #56949f;
+  --rp-foam: #457780;
   --rp-iris: #907aa9;
   --rp-highlight-low: #f4ede8;
   --rp-highlight-med: #dfdad9;
   --rp-highlight-high: #938a91;
   --sidebar-background: 35 100% 98%;
-  --sidebar-foreground: 248 19% 32%;
+  --sidebar-foreground: 248 19% 27%;
   --sidebar-primary: 343 45% 42%;
   --sidebar-primary-foreground: 35 100% 98%;
   --sidebar-accent: 10 9% 86%;
@@ -313,13 +313,13 @@
   --ring: 343 45% 42%;
 
   /* Syntax tokens: solved for >=4.5:1 on every surface code can sit on. */
-  --code-comment: #726b81;
-  --code-punctuation: #6f6b8a;
-  --code-keyword: #7e649b;
-  --code-string: #45767e;
-  --code-number: #97631b;
-  --code-operator: #c3443e;
-  --code-function: #a75069;
+  --code-comment: #6e677d;
+  --code-punctuation: #6b6785;
+  --code-keyword: #796094;
+  --code-string: #427279;
+  --code-number: #92601a;
+  --code-operator: #bb403a;
+  --code-function: #a54f68;
   --code-tag: #286983;
 }
 
@@ -366,7 +366,7 @@
   --ring: 0 100% 69%;
 
   /* Syntax tokens: solved for >=4.5:1 on every surface code can sit on. */
-  --code-comment: #818181;
+  --code-comment: #848484;
   --code-punctuation: #a3a3a3;
   --code-keyword: #b28ffc;
   --code-string: #53d3d1;
@@ -440,7 +440,7 @@
   --rp-gold: #c88a2a;
   --rp-rose: #b86f52;
   --rp-pine: #2f5d8c;
-  --rp-foam: #4f8f93;
+  --rp-foam: #42777b;
   --rp-iris: #6e5f9b;
   --rp-highlight-low: #f1eadf;
   --rp-highlight-med: #ded5c5;
@@ -472,13 +472,13 @@
   --ring: 210 49% 37%;
 
   /* Syntax tokens: solved for >=4.5:1 on every surface code can sit on. */
-  --code-comment: #726d62;
-  --code-punctuation: #5f6b73;
+  --code-comment: #6d685e;
+  --code-punctuation: #5f6a72;
   --code-keyword: #6e5f9b;
-  --code-string: #407579;
-  --code-number: #8f621e;
-  --code-operator: #9c593f;
-  --code-function: #b14f59;
+  --code-string: #3e7074;
+  --code-number: #8b5f1d;
+  --code-operator: #99573e;
+  --code-function: #a84b54;
   --code-tag: #2f5d8c;
 }
 

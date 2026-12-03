@@ -1,9 +1,11 @@
 /* global caches, clients, fetch, self, Request, Response, URL */
 
-const CACHE_NAME = 'sdt-v5';
+const CACHE_NAME = 'sdt-v6';
 
+// Home is not precached: its HTML needs script chunks this list cannot name,
+// so a precached copy booted offline into the error page. Home is cached like
+// any tool once it has been opened online; until then offline shows /offline/.
 const PRECACHE_ASSETS = [
-  '/',
   '/offline/',
   '/favicon.ico',
   '/simple_dev_tools_logo_assets/site.webmanifest',

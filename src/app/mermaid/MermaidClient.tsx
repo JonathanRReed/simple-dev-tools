@@ -93,7 +93,7 @@ function clampZoom(value: number): number {
 }
 
 export default function MermaidClient() {
-  const [code, setCode] = useStoredState(STORAGE_KEY, DEFAULT_CODE);
+  const [code, setCode, , loadCode] = useStoredState(STORAGE_KEY, DEFAULT_CODE);
   const [error, setError] = useState<string | null>(null);
   const [mermaid, setMermaid] = useState<MermaidModule["default"] | null>(null);
   const [hasDiagram, setHasDiagram] = useState(false);
@@ -105,8 +105,8 @@ export default function MermaidClient() {
   useEffect(() => {
     const params = readShareParams();
     if (!params) return;
-    if (typeof params.code === "string") setCode(params.code);
-  }, [setCode]);
+    if (typeof params.code === "string") loadCode(params.code);
+  }, [loadCode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -378,7 +378,7 @@ export default function MermaidClient() {
                 variant="outline"
                 size="sm"
                 onClick={handleZoomReset}
-                aria-label="Reset zoom"
+                aria-label={`${Math.round(zoom * 100)}%, reset zoom`}
                 title="Reset zoom"
               >
                 <span className="font-mono tabular-nums">{Math.round(zoom * 100)}%</span>

@@ -157,7 +157,7 @@ function ResultTable({ result }: { result: ResultSet }) {
 }
 
 export default function SQLiteClient() {
-  const [sql, setSql, clearSql] = useStoredState(SQL_STORAGE_KEY, DEFAULT_SQL);
+  const [sql, setSql, clearSql, loadSql] = useStoredState(SQL_STORAGE_KEY, DEFAULT_SQL);
   const [results, setResults] = useState<ResultSet[] | null>(null);
   const [okMessage, setOkMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -196,8 +196,8 @@ export default function SQLiteClient() {
   useEffect(() => {
     const params = readShareParams();
     if (!params) return;
-    if (typeof params.sql === "string") setSql(params.sql);
-  }, [setSql]);
+    if (typeof params.sql === "string") loadSql(params.sql);
+  }, [loadSql]);
 
   useEffect(() => {
     startSession();

@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import TimestampClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Timestamp Converter",
   description:
     "Convert Unix epochs, ISO 8601 dates, and time zones with relative time, auto detecting seconds vs milliseconds.",
   alternates: {
     canonical: "/tools/timestamp/",
   },
-};
+});
 
 export default function TimestampPage() {
   return (

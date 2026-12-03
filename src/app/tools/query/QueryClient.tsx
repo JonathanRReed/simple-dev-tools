@@ -64,7 +64,7 @@ function refreshDisplay(row: Row, showDecoded: boolean, spacePlus: boolean): Row
 }
 
 export default function QueryClient() {
-  const [input, setInput, clearInput] = useStoredState(STORAGE_KEY, "");
+  const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "");
   const [rows, setRows] = useState<Row[]>([]);
   const [baseUrl, setBaseUrl] = useState("");
   const [mode, setMode] = useState<OutputMode>("query");
@@ -79,7 +79,7 @@ export default function QueryClient() {
   useEffect(() => {
     const params = readShareParams();
     if (!params) return;
-    if (typeof params.q === "string") setInput(params.q);
+    if (typeof params.q === "string") loadInput(params.q);
     if (
       typeof params.mode === "string" &&
       MODES.some((m) => m.id === params.mode)
@@ -332,7 +332,7 @@ export default function QueryClient() {
                   variant={spacePlus ? "default" : "outline"}
                   onClick={() => handleSpacing(true)}
                   aria-pressed={spacePlus}
-                  aria-label="Encode spaces as plus"
+                  aria-label="Encode spaces as +"
                 >
                   +
                 </Button>
@@ -342,7 +342,7 @@ export default function QueryClient() {
                   variant={!spacePlus ? "default" : "outline"}
                   onClick={() => handleSpacing(false)}
                   aria-pressed={!spacePlus}
-                  aria-label="Encode spaces as percent twenty"
+                  aria-label="Encode spaces as %20"
                 >
                   %20
                 </Button>

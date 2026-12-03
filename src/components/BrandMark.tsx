@@ -6,6 +6,9 @@ type BrandMarkProps = {
 };
 
 /**
+ * With an empty `label` the mark is decoration next to a visible name, and is
+ * hidden from assistive tech.
+ *
  * The brand mark is the `/` key: the one that opens search from anywhere on
  * the site. It is drawn as a keycap on its lip, in the active theme's primary
  * color, so it stays crisp at any size and follows every theme. The favicon
@@ -14,8 +17,7 @@ type BrandMarkProps = {
 export default function BrandMark({ className, label = 'Simple Dev Tools logo' }: BrandMarkProps) {
   return (
     <svg
-      role="img"
-      aria-label={label}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
       viewBox="0 0 32 32"
       className={cn('aspect-square shrink-0', className)}
     >

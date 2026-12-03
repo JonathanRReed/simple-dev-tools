@@ -47,14 +47,42 @@ const HEX_DIGESTS: Record<number, string> = {
   128: "SHA-512",
 };
 
+// Diagram types named by an ordinary English word ("journey", "gantt", "pie",
+// "timeline", "mindmap") only count when the word stands alone on its line, as
+// Mermaid writes it, so a sentence that happens to start with one is prose.
 const MERMAID_START =
-  /^(?:(?:graph|flowchart)\s+(?:TB|TD|BT|RL|LR)\b|sequenceDiagram\b|classDiagram\b|stateDiagram(?:-v2)?\b|erDiagram\b|gantt\b|pie\b|journey\b|gitGraph\b|mindmap\b|timeline\b|quadrantChart\b)/;
+  /^(?:(?:graph|flowchart)\s+(?:TB|TD|BT|RL|LR)\b|sequenceDiagram\b|classDiagram\b|stateDiagram(?:-v2)?\b|erDiagram\b|gitGraph\b|quadrantChart\b|(?:gantt|journey|mindmap|timeline)\s*$|pie(?:\s+(?:showData|title)\b.*)?\s*$)/;
 
 const SQL_START =
-  /^(?:select\s+(?:[\d*('"]|[\s\S]*?\sfrom\s)|insert\s+into\s|update\s+\S+\s+set\s|delete\s+from\s|create\s+(?:table|index|view|trigger)\s|with\s+\S+\s+as\s*\(|pragma\s|drop\s+(?:table|index|view)\s|alter\s+table\s)/i;
+  /^(?:insert\s+into\s|update\s+\S+\s+set\s|delete\s+from\s|create\s+(?:table|index|view|trigger)\s|with\s+\S+\s+as\s*\(|pragma\s|drop\s+(?:table|index|view)\s|alter\s+table\s)/i;
+
+const SELECT_FROM_END = /\sfrom\s+[\w."`[\]]+\s*(?:$|[,(])/i;
+const SELECT_FROM_CLAUSE =
+  /\sfrom\s+[\w."`[\]]+(?:\s+(?:as\s+)?\w+)?\s+(?:where|join|inner|left|right|full|cross|natural|order|group|limit|having|union)\b/i;
+
+/**
+ * "select" also starts ordinary sentences ("select one item from the list"),
+ * so a SELECT needs one more sign of being SQL: a literal or `*` first, a
+ * closing semicolon, uppercase keywords or several lines with a FROM, or a
+ * table name followed by the end or by a SQL keyword.
+ */
+function looksLikeSelect(sql: string): boolean {
+  if (!/^select\s/i.test(sql)) return false;
+  if (/^select\s+[\d*('"]/i.test(sql) || /;\s*$/.test(sql)) return true;
+  if (!/\sfrom\s/i.test(sql)) return false;
+  if (sql.includes("\n") || /^SELECT\s[\s\S]*\sFROM\s/.test(sql)) return true;
+  // "from users" at the end, or "from users u where ..." count; "from the list" does not.
+  return SELECT_FROM_END.test(sql) || SELECT_FROM_CLAUSE.test(sql);
+}
 
 const ISO_DATE =
   /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?(?:Z|[+-]\d{2}:?\d{2}))?)?$/;
+
+// Leading line comments and block comments, skipped before the SQL test.
+const SQL_LEADING_COMMENTS = /^(?:\s*(?:--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/))+\s*/;
+
+/** `Bearer <token>` or a whole `Authorization: Bearer <token>` header line. */
+const BEARER_PREFIX = /^(?:authorization:\s*)?bearer\s+/i;
 
 const CRON_MACRO = /^@(?:yearly|annually|monthly|weekly|daily|midnight|hourly)$/i;
 const CRON_FIELD = /^(?:[\d*?/,\-LW#]+|[A-Za-z]{3}(?:[-,][A-Za-z]{3})*)$/;
@@ -146,9 +174,38 @@ function detectUlid(value: string): Detection | null {
   }
 }
 
+/** 16-digit microsecond and 19-digit nanosecond epochs (traces, Postgres, time_ns). */
+function detectFineEpoch(value: string): Detection | null {
+  const unit = value.length === 16 ? "microseconds" : value.length === 19 ? "nanoseconds" : null;
+  if (!unit || !/^\d+$/.test(value)) return null;
+  const ms = Number(BigInt(value) / (unit === "microseconds" ? 1_000n : 1_000_000n));
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return null;
+  return {
+    kind: "timestamp",
+    what: `Unix time, in ${unit}`,
+    detail: date.toISOString().replace(".000Z", "Z"),
+    href: "/tools/timestamp/",
+    // The digits go through unchanged; the timestamp tool reads the unit itself.
+    params: { v: value },
+  };
+}
+
+/** False for a YYYY-MM-DD prefix naming a day that does not exist (2026-02-30). */
+function isRealCalendarDay(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return true;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 function detectTimestamp(value: string): Detection | null {
+  const fine = detectFineEpoch(value);
+  if (fine) return fine;
   const numeric = /^\d{10}(?:\.\d+)?$|^\d{13}$/.test(value);
   if (!numeric && !ISO_DATE.test(value)) return null;
+  if (!numeric && !isRealCalendarDay(value)) return null;
   const parsed = parseMoment(value);
   if (!parsed.ok) return null;
   const what =
@@ -219,8 +276,10 @@ function detectDigest(value: string): Detection | null {
 function detectRegexLiteral(value: string): Detection | null {
   const match = /^\/(.+)\/([dgimsuvy]*)$/.exec(value);
   if (!match || value.includes("\n")) return null;
-  // A path such as /usr/local/ parses as a literal too; require regex syntax.
-  if (!/[\\^$*+?()[\]{}|]/.test(match[1])) return null;
+  // A path such as /usr/local/ parses as a literal too; require regex syntax,
+  // or a flag on a body with no unescaped slash (which a path always has).
+  const flagged = match[2] !== "" && !/(?:^|[^\\])\//.test(match[1]);
+  if (!flagged && !/[\\^$*+?()[\]{}|]/.test(match[1])) return null;
   try {
     RegExp(match[1], match[2]);
   } catch {
@@ -468,22 +527,26 @@ function detectMarkdown(value: string, lines: string[]): Detection | null {
   };
 }
 
-function buildFallbacks(value: string, lines: string[]): Detection[] {
-  const size = plural(value.length, "character");
+/**
+ * `value` is the trimmed text used for classification; `exact` is what was
+ * pasted. Hash, Base64, QR and diff work on exact bytes, so they get `exact`.
+ */
+function buildFallbacks(value: string, exact: string, lines: string[]): Detection[] {
+  const size = plural(exact.length, "character");
   const out: Detection[] = [
     {
       kind: "text-hash",
       what: "Text, to hash",
       detail: size,
       href: "/tools/hash/",
-      params: { text: value },
+      params: { text: exact },
     },
     {
       kind: "text-base64",
       what: "Text, to encode as Base64",
       detail: size,
       href: "/tools/encode-qr/",
-      params: { tab: "base64", b: value, bm: "encode" },
+      params: { tab: "base64", b: exact, bm: "encode" },
     },
   ];
   if (lines.length > 1) {
@@ -492,7 +555,7 @@ function buildFallbacks(value: string, lines: string[]): Detection[] {
       what: "Text, to compare",
       detail: plural(lines.length, "line"),
       href: "/tools/diff/",
-      params: { a: value },
+      params: { a: exact },
     });
   } else if (value.length <= 600) {
     out.push({
@@ -500,7 +563,7 @@ function buildFallbacks(value: string, lines: string[]): Detection[] {
       what: "Text, as a QR code",
       detail: size,
       href: "/tools/encode-qr/",
-      params: { tab: "qr", q: value },
+      params: { tab: "qr", q: exact },
     });
   }
   return out.slice(0, 3);
@@ -521,7 +584,7 @@ export function detect(input: string): DetectionResult {
   };
 
   if (singleLine && value.length <= 8192) {
-    add(detectJwt(value));
+    add(detectJwt(value.replace(BEARER_PREFIX, "")));
     add(detectUuid(value));
     add(detectUlid(value));
     add(detectTimestamp(value));
@@ -537,7 +600,10 @@ export function detect(input: string): DetectionResult {
   if (matches.length === 0) add(detectJson(value, deep));
 
   if (matches.length === 0) {
-    const firstLine = value.slice(0, 200).split(/\r?\n/, 1)[0].trim();
+    // Skip leading `%%` comment lines; Mermaid ignores them too.
+    const head = value.slice(0, 2000).split(/\r?\n/).map((line) => line.trim());
+    const firstLine = head.find((line) => line !== "" && !line.startsWith("%%")) ?? "";
+    const sql = value.replace(SQL_LEADING_COMMENTS, "");
     if (MERMAID_START.test(firstLine)) {
       add({
         kind: "mermaid",
@@ -546,11 +612,11 @@ export function detect(input: string): DetectionResult {
         href: "/mermaid/",
         params: { code: value },
       });
-    } else if (SQL_START.test(value)) {
+    } else if (SQL_START.test(sql) || looksLikeSelect(sql)) {
       add({
         kind: "sql",
         what: "SQL",
-        detail: `${value.split(/\s+/, 1)[0].toUpperCase()} statement`,
+        detail: `${sql.split(/\s+/, 1)[0].toUpperCase()} statement`,
         href: "/sqlite/",
         params: { sql: value },
       });
@@ -566,6 +632,6 @@ export function detect(input: string): DetectionResult {
 
   return {
     matches: matches.slice(0, MAX_MATCHES),
-    fallbacks: matches.length === 0 && deep ? buildFallbacks(value, lines) : [],
+    fallbacks: matches.length === 0 && deep ? buildFallbacks(value, input, lines) : [],
   };
 }

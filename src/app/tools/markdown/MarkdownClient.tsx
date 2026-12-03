@@ -218,7 +218,7 @@ ${body}
 }
 
 export default function MarkdownClient() {
-  const [source, setSource] = useStoredState(STORAGE_KEY, "");
+  const [source, setSource, , loadSource] = useStoredState(STORAGE_KEY, "");
   // The wait grows with the document so typing in a large one is not blocked
   // by a full re-render after every key.
   const debouncedSource = useDebounced(source, markdownRenderDelay(source.length));
@@ -231,7 +231,7 @@ export default function MarkdownClient() {
   useEffect(() => {
     const params = readShareParams();
     if (!params) return;
-    if (typeof params.md === "string") setSource(params.md);
+    if (typeof params.md === "string") loadSource(params.md);
     if (params.sync === "0" || params.sync === "1") setSyncScroll(params.sync === "1");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

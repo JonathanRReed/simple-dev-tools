@@ -92,6 +92,16 @@ export function readHandoff(): HandoffParams | null {
 }
 
 /**
+ * When the handoff this page just read was queued, or null if it did not open
+ * from one. Lets the page move focus to the text that arrived.
+ */
+export function handoffArrivedAt(): number | null {
+  if (typeof window === "undefined" || !lastTaken) return null;
+  if (lastTaken.route !== routeKey(window.location.pathname)) return null;
+  return Date.now() - lastTaken.at < REPEAT_READ_WINDOW_MS ? lastTaken.at : null;
+}
+
+/**
  * Where to send the browser so the tool at `href` opens with `params`. Prefers
  * the handoff. If sessionStorage is unavailable it falls back to an
  * uncompressed share link when the state is small, and to the bare route when

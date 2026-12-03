@@ -515,7 +515,7 @@ export default function SchemaStudioClient() {
     <ToolShell
       toolbar={
         <>
-          <Button type="button" variant="ghost" size="sm" onClick={handleLoadSample}>
+          <Button type="button" variant="secondary" size="sm" onClick={handleLoadSample}>
             <Sparkles className="size-4" aria-hidden="true" />
             Sample
           </Button>
@@ -586,10 +586,10 @@ export default function SchemaStudioClient() {
                 >
                   {importing ? "Importing…" : "Import"}
                 </Button>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     onClick={handleFormatSource}
                     disabled={!source.trim()}
@@ -689,7 +689,7 @@ export default function SchemaStudioClient() {
               <div className="flex items-center justify-end">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   onClick={handleFormatSchema}
                   disabled={!schemaText.trim()}
