@@ -15,6 +15,7 @@ import { ResultPanel } from "@/components/ui/result-panel";
 import { FileDrop } from "@/components/FileDrop";
 import { downloadFile } from "@/lib/download";
 import { readShareParams } from "@/lib/share";
+import { markdownRenderDelay } from "@/lib/markdown-delay";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useStoredState, useDebounced } from "@/hooks/use-stored-state";
 
@@ -218,7 +219,9 @@ ${body}
 
 export default function MarkdownClient() {
   const [source, setSource] = useStoredState(STORAGE_KEY, "");
-  const debouncedSource = useDebounced(source, 200);
+  // The wait grows with the document so typing in a large one is not blocked
+  // by a full re-render after every key.
+  const debouncedSource = useDebounced(source, markdownRenderDelay(source.length));
   const [syncScroll, setSyncScroll] = useState(true);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
