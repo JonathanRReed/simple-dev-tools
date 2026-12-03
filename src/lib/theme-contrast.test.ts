@@ -179,6 +179,12 @@ describe("theme palettes meet WCAG contrast", () => {
         // The "runs locally" LED.
         ["LED on card", led, card],
         ["LED on bench", led, bench],
+        // A rack key the paste slot lit: its LED on the keycap face, and its
+        // edge in the primary color against the face and the bench around it.
+        ["LED on key face", led, semantic(block, "secondary")],
+        ["lit key edge on key face", semantic(block, "primary"), semantic(block, "secondary")],
+        ["lit key edge on bench", semantic(block, "primary"), bench],
+        ["lit key edge on background", semantic(block, "primary"), bg],
       ];
 
       for (const [label, fg, on] of uiPairs) {

@@ -795,6 +795,16 @@
   &:hover:not(:disabled):not([aria-disabled="true"]) {
     filter: brightness(1.07);
   }
+  /* Lit by the paste slot on the home rack: the edge takes the primary
+     color, drawn inside the border so the cap keeps its size. */
+  &[data-lit="true"] {
+    border-color: hsl(var(--primary));
+    box-shadow:
+      inset 0 0 0 1px hsl(var(--primary)),
+      inset 0 2px 0 var(--glint),
+      0 var(--key-travel) 0 var(--key-lip),
+      0 calc(var(--key-travel) + 2px) 5px -1px var(--shade-soft);
+  }
   &:active:not(:disabled):not([aria-disabled="true"]),
   &[data-pressed="true"] {
     transform: translateY(var(--key-travel));

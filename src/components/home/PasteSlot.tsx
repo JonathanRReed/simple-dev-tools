@@ -13,6 +13,8 @@ import { canStashHandoff, type HandoffParams } from '@/lib/handoff';
 import { getToolPage, toolCatalog, type ToolMeta } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
+import { usePastedText } from './PastedText';
+
 /** Small, obviously-fake samples so the slot can be tried without a clipboard. */
 const SAMPLES = [
   {
@@ -95,10 +97,11 @@ function suggest(text: string): { rows: Row[]; isFallback: boolean } {
  * with the content already loaded. Typing a tool's name finds the tool.
  *
  * Detection is local and synchronous. Opening a result hands the content over
- * through sessionStorage, so it never appears in a URL.
+ * through sessionStorage, so it never appears in a URL. The text is shared
+ * with the key rack below, which lights the keys for what was recognised.
  */
 export default function PasteSlot() {
-  const [value, setValue] = React.useState('');
+  const { text: value, setText: setValue } = usePastedText();
   const openTool = useOpenTool();
   // Checked after mount: the server render cannot know, and most browsers allow it.
   const [storageBlocked, setStorageBlocked] = React.useState(false);
@@ -130,7 +133,7 @@ export default function PasteSlot() {
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  }, []);
+  }, [setValue]);
 
   const lineCount = Math.min(8, Math.max(2, value.split('\n').length));
 
