@@ -17,9 +17,10 @@ import {
  * query-length limits or trigger refetches. Format: `#s=1:<payload>`.
  *
  * All APIs are synchronous, so hydration can happen in a layout effect with no
- * async race against user input. Reads are bounded by MAX_DECOMPRESSED_LENGTH;
- * writes are bounded after the fact by MAX_SHARE_ENCODED_LENGTH, which
- * buildShareUrl checks once the payload is encoded.
+ * async race against user input. Reads are bounded by MAX_DECOMPRESSED_LENGTH,
+ * and so are writes, before compressing; writes are also bounded after the
+ * fact by MAX_SHARE_ENCODED_LENGTH, which buildShareUrl checks once the
+ * payload is encoded.
  */
 
 const SHARE_VERSION = 1;
@@ -90,6 +91,9 @@ function decodeCompressed(payload: string): ShareParams | null {
 
 /** Encode share params into the value for the `s` hash/query component. */
 export function encodeShareState(params: ShareParams): string {
+  // Refuse what decodeCompressed would refuse, so no link is made that opens empty.
+  const jsonLength = JSON.stringify(params).length;
+  if (jsonLength > MAX_DECOMPRESSED_LENGTH) throw new ShareUrlTooLargeError(jsonLength);
   const raw = encodeRaw(params);
   if (raw.length <= COMPRESS_THRESHOLD) return `0:${raw}`;
   try {

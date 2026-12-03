@@ -292,12 +292,11 @@ export default function EncodeQR() {
     return copyToClipboard(text);
   }
 
-  const MAX_SHARE_VALUE = 2000;
-
   const shareParams = useCallback(() => {
     const params: Record<string, string> = { tab };
+    // The whole input goes in; the share writer says when it is too large.
     const add = (key: string, value: string) => {
-      if (value && value.length <= MAX_SHARE_VALUE) params[key] = value;
+      if (value) params[key] = value;
     };
     if (tab === "url") {
       add("u", urlInput);
