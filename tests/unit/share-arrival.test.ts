@@ -41,19 +41,19 @@ test('reloading a page opened from a share link does not load the link again', (
   const link = freshLink('B');
   const entry = { key: 'entry-1' };
   open(session, '/tools/markdown/', link, { navigation: { currentEntry: entry } });
-  expect(readShareParams()?.md).toStartWith('B');
+  expect(readShareParams({ oncePerArrival: true })?.md).toStartWith('B');
   // Reload: same history entry, same tab.
   open(session, '/tools/markdown/', link, { navigation: { currentEntry: entry } });
-  expect(readShareParams()).toBeNull();
+  expect(readShareParams({ oncePerArrival: true })).toBeNull();
 });
 
 test('opening the same link again is a new arrival and loads it', () => {
   const session = tab();
   const link = freshLink('B');
   open(session, '/tools/markdown/', link, { navigation: { currentEntry: { key: 'first' } } });
-  expect(readShareParams()).not.toBeNull();
+  expect(readShareParams({ oncePerArrival: true })).not.toBeNull();
   open(session, '/tools/markdown/', link, { navigation: { currentEntry: { key: 'second' } } });
-  expect(readShareParams()?.md).toStartWith('B');
+  expect(readShareParams({ oncePerArrival: true })?.md).toStartWith('B');
 });
 
 test('without the Navigation API a reload is told apart by the navigation type', () => {
@@ -61,11 +61,11 @@ test('without the Navigation API a reload is told apart by the navigation type',
   const link = freshLink('B');
   const loaded = (type: string) => ({ getEntriesByType: () => [{ type }] });
   open(session, '/tools/json/', link, { performance: loaded('navigate') });
-  expect(readShareParams()).not.toBeNull();
+  expect(readShareParams({ oncePerArrival: true })).not.toBeNull();
   open(session, '/tools/json/', link, { performance: loaded('reload') });
-  expect(readShareParams()).toBeNull();
+  expect(readShareParams({ oncePerArrival: true })).toBeNull();
   open(session, '/tools/json/', link, { performance: loaded('back_forward') });
-  expect(readShareParams()).toBeNull();
+  expect(readShareParams({ oncePerArrival: true })).toBeNull();
 });
 
 test('a link is read once per arrival even when storage is blocked', () => {
@@ -77,6 +77,17 @@ test('a link is read once per arrival even when storage is blocked', () => {
     },
   };
   (globalThis as { window?: unknown }).window = win;
-  expect(readShareParams()).not.toBeNull();
-  expect(readShareParams()).toBeNull();
+  expect(readShareParams({ oncePerArrival: true })).not.toBeNull();
+  expect(readShareParams({ oncePerArrival: true })).toBeNull();
+});
+
+// Regex Lab, Diff, API Snippet, Encoders and Schema keep nothing between loads, so the link is their only copy.
+test('a tool that saves nothing reads its share link again after a reload', () => {
+  const session = tab();
+  const link = freshLink('B');
+  const entry = { key: 'entry-regex' };
+  open(session, '/tools/regex/', link, { navigation: { currentEntry: entry } });
+  expect(readShareParams()?.md).toStartWith('B');
+  open(session, '/tools/regex/', link, { navigation: { currentEntry: entry } });
+  expect(readShareParams()?.md).toStartWith('B');
 });

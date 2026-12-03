@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { describeCron } from "@/lib/cron-text";
 import { ulid } from "ulid";
 import { CronExpressionParser } from "cron-parser";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, RotateCcw } from "lucide-react";
 
 import type { ToolShortcut } from "@/components/KeyboardShortcuts";
 import ToolShell from "@/components/tool/ToolShell";
@@ -92,7 +92,7 @@ function localTimeZone(): string {
 
 export default function IDsCronTool() {
   const [tab, setTab] = useStoredState(LS_TAB, "ids");
-  const [cron, setCron, , loadCron] = useStoredState(LS_EXPR, DEFAULT_CRON);
+  const [cron, setCron, clearCron, loadCron] = useStoredState(LS_EXPR, DEFAULT_CRON);
 
   // IDs tab state
   const [uuid, setUuid] = useState<string>("");
@@ -451,7 +451,16 @@ export default function IDsCronTool() {
             <Field
               label="Cron expression"
               htmlFor="cron-input"
-              action={<CopyButton value={() => cron} disabled={!cron} />}
+              action={
+                <>
+                  <CopyButton value={() => cron} disabled={!cron} />
+                  {/* Back to the default line; also lets go of an earlier draft a link or paste displaced. */}
+                  <Button type="button" variant="outline" size="sm" onClick={clearCron}>
+                    <RotateCcw aria-hidden="true" />
+                    Reset
+                  </Button>
+                </>
+              }
             >
               <Input
                 id="cron-input"

@@ -191,13 +191,19 @@ function firstReadOfArrival(hash: string): boolean {
 
 /**
  * Read state addressed to this page: a share link in the location hash
- * (`#s=…`) if this arrival has not read it yet, otherwise a pending handoff.
- * Synchronous.
+ * (`#s=…`), otherwise a pending handoff. Synchronous.
+ *
+ * A tool that keeps its fields in local storage passes `oncePerArrival`, so a
+ * reload shows what the visitor has typed since instead of loading the link
+ * over it. A tool that keeps nothing reads the link on every load: after a
+ * reload the link is the only copy of what it showed.
  */
-export function readShareParams(): ShareParams | null {
+export function readShareParams(options: { oncePerArrival?: boolean } = {}): ShareParams | null {
   if (typeof window === "undefined") return null;
   const hash = window.location.hash;
-  if (hash.startsWith("#s=") && firstReadOfArrival(hash)) return decodeShareState(hash.slice(3));
+  if (hash.startsWith("#s=") && (!options.oncePerArrival || firstReadOfArrival(hash))) {
+    return decodeShareState(hash.slice(3));
+  }
   return readHandoff();
 }
 

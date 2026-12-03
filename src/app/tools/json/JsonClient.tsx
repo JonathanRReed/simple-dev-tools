@@ -145,7 +145,7 @@ export default function JsonClient() {
 
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (!params) return;
     // The source first: it sets aside the saved source together with its format.
     if (typeof params.src === "string") loadSource(params.src);

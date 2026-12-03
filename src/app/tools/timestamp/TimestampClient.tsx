@@ -167,7 +167,7 @@ export default function TimestampClient() {
   // Hydrate the last input + default the converter zone to the local one.
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (params) {
       // The input first: it sets aside the saved input together with its unit.
       if (typeof params.v === "string") loadInput(params.v);
@@ -277,7 +277,7 @@ export default function TimestampClient() {
         <Sparkles aria-hidden="true" />
         Sample
       </Button>
-      <Button variant="outline" size="sm" onClick={reset} disabled={!hasInput}>
+      <Button variant="outline" size="sm" onClick={reset}>
         <RotateCcw aria-hidden="true" />
         Reset
       </Button>

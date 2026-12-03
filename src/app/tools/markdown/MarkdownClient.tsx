@@ -229,7 +229,7 @@ export default function MarkdownClient() {
   const isEmpty = source.trim() === "";
 
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (!params) return;
     if (typeof params.md === "string") loadSource(params.md);
     if (params.sync === "0" || params.sync === "1") setSyncScroll(params.sync === "1");

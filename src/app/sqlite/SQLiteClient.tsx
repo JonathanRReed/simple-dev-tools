@@ -194,7 +194,7 @@ export default function SQLiteClient() {
 
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (!params) return;
     if (typeof params.sql === "string") loadSql(params.sql);
   }, [loadSql]);

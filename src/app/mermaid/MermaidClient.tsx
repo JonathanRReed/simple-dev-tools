@@ -103,7 +103,7 @@ export default function MermaidClient() {
 
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (!params) return;
     if (typeof params.code === "string") loadCode(params.code);
   }, [loadCode]);

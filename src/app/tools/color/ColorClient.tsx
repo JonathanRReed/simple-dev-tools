@@ -355,7 +355,7 @@ export default function ColorClient() {
   // localStorage. Both happen after mount so the first client render matches
   // server markup and avoids a hydration mismatch.
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (params && typeof params.c === "string" && params.c.trim()) {
       const color = params.c;
       loadColor(color);
