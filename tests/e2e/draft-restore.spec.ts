@@ -46,3 +46,49 @@ test('a launcher handoff keeps the saved draft and never reaches the URL', async
   await restoreKey(page).click();
   await expect(page.locator('#md-source')).toHaveValue('# my draft');
 });
+
+test('reloading a page opened from a share link keeps the edits and the earlier draft', async ({ page }) => {
+  const source = page.locator('#md-source');
+  await page.goto('/tools/markdown/');
+  await source.fill('# draft A');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('sdt:markdown:source'))).toBe('# draft A');
+
+  await page.goto('about:blank');
+  await page.goto(`/tools/markdown/#s=${encodeShareState({ md: '# link B' })}`);
+  await expect(source).toHaveValue('# link B');
+  await source.fill('# edited C');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('sdt:markdown:source'))).toBe('# edited C');
+
+  // The link is still in the address bar, but this is the same arrival.
+  await page.reload();
+  await expect(source).toHaveValue('# edited C');
+  await restoreKey(page).click();
+  await expect(source).toHaveValue('# draft A');
+});
+
+test('a pasted token is not read again after going Home and straight back', async ({ page }) => {
+  const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'ONCE_ONLY_7c2' })}.c2lnbmF0dXJl`;
+  const field = page.getByRole('textbox', { name: 'JWT token', exact: true });
+
+  // A plain visit shows the tool's own sample token.
+  await page.goto('/studio/security/');
+  await expect(field).toBeVisible({ timeout: 20_000 });
+  const plainVisit = await field.inputValue();
+  expect(plainVisit).not.toBe(token);
+
+  await page.goto('/');
+  const slot = page.getByRole('textbox', { name: /^Paste content/ });
+  await slot.fill(token);
+  await slot.press('Enter');
+  await expect(page).toHaveURL(/\/studio\/security\/$/);
+  await expect(field).toHaveValue(token, { timeout: 20_000 });
+
+  // Home, then forward again well inside the old three second window, without pasting.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/studio\/security\/$/);
+  await expect(field).toBeVisible({ timeout: 20_000 });
+  await expect(field).toHaveValue(plainVisit);
+});
