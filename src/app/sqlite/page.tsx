@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import SQLiteClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "SQLite Playground",
   description:
     "Run SQLite queries locally with WebAssembly, view result tables, and export CSV or JSON with no server.",
   alternates: {
     canonical: "/sqlite/",
   },
-};
+});
 
 export default function SQLitePage() {
   return (

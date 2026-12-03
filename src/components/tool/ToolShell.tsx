@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import { KeyboardShortcutsDialog, type ToolShortcut } from "@/components/KeyboardShortcuts";
+import { HandoffFocus } from "@/components/tool/HandoffFocus";
+import { RestoreDraftKey } from "@/components/tool/RestoreDraftKey";
 import TrustBadge from "@/components/TrustBadge";
 import { ShareButton } from "@/components/ui/share-button";
 import { cn } from "@/lib/utils";
@@ -58,6 +60,7 @@ export default function ToolShell({
           </div>
           {hasActions ? (
             <div className="flex flex-wrap items-center gap-2 pb-0.5">
+              <RestoreDraftKey />
               {toolbar}
               {shortcuts != null && shortcuts.length > 0 ? (
                 <KeyboardShortcutsDialog shortcuts={shortcuts} />
@@ -68,6 +71,7 @@ export default function ToolShell({
         </div>
       ) : null}
       <div className={cn("p-4 sm:p-5", contentClassName)}>{children}</div>
+      <HandoffFocus />
     </section>
   );
 }

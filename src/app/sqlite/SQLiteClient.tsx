@@ -19,6 +19,7 @@ import { useHotkey } from "@/hooks/use-hotkey";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { SqliteExecutor, SqliteWorkerFailure, type SqliteResultSet } from "@/lib/sqlite-executor";
+import { resultsToCsv, resultsToJson, sqliteLimitMessage } from "@/lib/sqlite-export";
 import { useStoredState } from "@/hooks/use-stored-state";
 
 
@@ -66,74 +67,6 @@ function renderCell(cell: unknown): React.ReactNode {
     return <span className="tabular-nums">{cell.toString()}</span>;
   }
   return String(cell);
-}
-
-/** Encode bytes as base64 so BLOBs export round-trippably instead of being dropped. */
-function blobToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return typeof btoa === "function" ? btoa(binary) : "";
-}
-
-/** Plain-text version of a cell, used for CSV export. BLOBs export as a base64 string. */
-function cellToText(cell: unknown): string {
-  if (cell === null || cell === undefined) return "";
-  if (cell instanceof Uint8Array) return blobToBase64(cell);
-  if (typeof cell === "bigint") return cell.toString();
-  return String(cell);
-}
-
-/** Export-friendly raw value (BLOB → base64 string, bigint → string) for JSON. */
-function cellToJson(cell: unknown): unknown {
-  if (cell === null || cell === undefined) return null;
-  if (cell instanceof Uint8Array) return blobToBase64(cell);
-  if (typeof cell === "bigint") return cell.toString();
-  return cell;
-}
-
-function escapeCsv(value: string): string {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
-
-function resultsToCsv(results: ResultSet[]): string {
-  return results
-    .map((r) => {
-      const header = r.columns.map(escapeCsv).join(",");
-      const rows = r.values.map((row) => row.map((c) => escapeCsv(cellToText(c))).join(","));
-      return [header, ...rows].join("\n");
-    })
-    .join("\n\n");
-}
-
-/** Disambiguate duplicate column names (e.g. SELECT * across a join) so that
- *  building row objects never drops a column's value. */
-function dedupeColumns(columns: string[]): string[] {
-  const seen = new Map<string, number>();
-  return columns.map((col) => {
-    const n = (seen.get(col) ?? 0) + 1;
-    seen.set(col, n);
-    return n === 1 ? col : `${col}_${n}`;
-  });
-}
-
-function resultsToJson(results: ResultSet[]): string {
-  const mapped = results.map((r) => {
-    const keys = dedupeColumns(r.columns);
-    return r.values.map((row) => {
-      const obj: Record<string, unknown> = {};
-      keys.forEach((key, i) => {
-        obj[key] = cellToJson(row[i]);
-      });
-      return obj;
-    });
-  });
-  // Flatten when there's a single result set for a cleaner export.
-  return JSON.stringify(mapped.length === 1 ? mapped[0] : mapped, null, 2);
 }
 
 /**
@@ -224,7 +157,7 @@ function ResultTable({ result }: { result: ResultSet }) {
 }
 
 export default function SQLiteClient() {
-  const [sql, setSql, clearSql] = useStoredState(SQL_STORAGE_KEY, DEFAULT_SQL);
+  const [sql, setSql, clearSql, loadSql] = useStoredState(SQL_STORAGE_KEY, DEFAULT_SQL);
   const [results, setResults] = useState<ResultSet[] | null>(null);
   const [okMessage, setOkMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -261,10 +194,10 @@ export default function SQLiteClient() {
 
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (!params) return;
-    if (typeof params.sql === "string") setSql(params.sql);
-  }, [setSql]);
+    if (typeof params.sql === "string") loadSql(params.sql);
+  }, [loadSql]);
 
   useEffect(() => {
     startSession();
@@ -286,7 +219,7 @@ export default function SQLiteClient() {
       if (generationRef.current !== generation) return;
       setResults(reply.results.length ? reply.results : null);
       setOkMessage(reply.sawWrite ? `Query OK. ${reply.changed} row${reply.changed === 1 ? "" : "s"} changed` : "Query OK");
-      if (reply.truncated) setWarning("Result limit reached (10,000 rows, 20 result sets, 100 statements, or 4 MB). Only displayed rows are exported. Remaining statements were not executed.");
+      if (reply.truncated) setWarning(sqliteLimitMessage(reply.limit));
     } catch (reason) {
       if (generationRef.current !== generation) return;
       if (reason instanceof SqliteWorkerFailure && reason.databaseLost) startSession();

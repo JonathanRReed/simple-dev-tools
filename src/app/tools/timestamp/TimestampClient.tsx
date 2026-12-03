@@ -15,12 +15,16 @@ import { Badge } from "@/components/ui/badge";
 import { ResultPanel } from "@/components/ui/result-panel";
 import { readShareParams } from "@/lib/share";
 import { useHotkey } from "@/hooks/use-hotkey";
-import { parseMoment, type TimestampUnit, type Detection } from "@/lib/timestamp";
+import { parseMoment, TIMESTAMP_UNITS, type TimestampUnit, type Detection } from "@/lib/timestamp";
 import { useStoredState } from "@/hooks/use-stored-state";
 
 /** localStorage key for the last input string. Settings/input only — never
  *  secrets. Guarded for static export (typeof window + try/catch). */
 const STORAGE_KEY = "sdt:timestamp:input";
+const UNIT_KEY = "sdt:timestamp:unit";
+// The unit is restored with the input it was read under.
+const INPUT_COMPANIONS = { [UNIT_KEY]: "auto" };
+const UNIT_OPTIONS = { companion: true };
 
 /** A fixed, unambiguous example used by the "Sample" button. */
 const SAMPLE_INPUT = "2024-03-14T15:09:26.535Z";
@@ -143,13 +147,15 @@ function formatInZone(date: Date, timeZone: string): string {
 const DETECTION_LABEL: Record<Detection, string> = {
   seconds: "Unix seconds",
   milliseconds: "Unix milliseconds",
+  microseconds: "Unix microseconds",
+  nanoseconds: "Unix nanoseconds",
   string: "Date string",
 };
 
 export default function TimestampClient() {
-  const [input, setInput, clearInput] = useStoredState(STORAGE_KEY, "");
-  const [storedUnit, setUnit, clearUnit] = useStoredState("sdt:timestamp:unit", "auto");
-  const unit: TimestampUnit = storedUnit === "seconds" || storedUnit === "milliseconds" ? storedUnit : "auto";
+  const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "", { companions: INPUT_COMPANIONS });
+  const [storedUnit, setUnit, clearUnit, loadUnit] = useStoredState(UNIT_KEY, "auto", UNIT_OPTIONS);
+  const unit: TimestampUnit = (TIMESTAMP_UNITS as readonly string[]).includes(storedUnit) ? (storedUnit as TimestampUnit) : "auto";
   // A monotonically-updated clock so relative time stays fresh while idle.
   const [now, setNow] = useState<number>(() => Date.now());
 
@@ -161,10 +167,11 @@ export default function TimestampClient() {
   // Hydrate the last input + default the converter zone to the local one.
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (params) {
-      if (["auto", "seconds", "milliseconds"].includes(params.unit)) setUnit(params.unit);
-      if (typeof params.v === "string") setInput(params.v);
+      // The input first: it sets aside the saved input together with its unit.
+      if (typeof params.v === "string") loadInput(params.v);
+      if ((TIMESTAMP_UNITS as readonly string[]).includes(params.unit)) loadUnit(params.unit);
       if (
         typeof params.tz === "string" &&
         params.tz !== "" &&
@@ -177,7 +184,7 @@ export default function TimestampClient() {
     }
     const lz = resolvedZone();
     if (lz && lz !== "local" && zones.includes(lz)) setZone(lz);
-  }, [setInput, setUnit, zones]);
+  }, [loadInput, loadUnit, zones]);
 
   // The timezone list is ~420 entries from Intl.supportedValuesOf. Build the
   // <option> elements once: they are otherwise reconciled on every tick below.
@@ -270,7 +277,7 @@ export default function TimestampClient() {
         <Sparkles aria-hidden="true" />
         Sample
       </Button>
-      <Button variant="outline" size="sm" onClick={reset} disabled={!hasInput}>
+      <Button variant="outline" size="sm" onClick={reset}>
         <RotateCcw aria-hidden="true" />
         Reset
       </Button>
@@ -289,6 +296,8 @@ export default function TimestampClient() {
             <option value="auto">Auto-detect / date string</option>
             <option value="seconds">Unix seconds</option>
             <option value="milliseconds">Unix milliseconds</option>
+            <option value="microseconds">Unix microseconds</option>
+            <option value="nanoseconds">Unix nanoseconds</option>
           </select>
           <p className="mt-2 text-xs text-muted-foreground">Pick a unit for dates right around 1970, where the raw number could be seconds or milliseconds.</p>
         </Field>
@@ -297,13 +306,13 @@ export default function TimestampClient() {
           htmlFor="timestamp-input"
           hint={
             <span id="timestamp-hint">
-              Unix epoch (seconds or ms) or any parseable date string: ISO 8601,
-              RFC 2822, etc.
+              Unix epoch (seconds, ms, µs or ns) or any parseable date string: ISO 8601,
+              RFC 2822, etc. Auto reads 16 digits as µs and 19 as ns.
             </span>
           }
           action={
             fields ? (
-              <Badge variant="outline">{DETECTION_LABEL[fields.detected]}</Badge>
+              <Badge variant="outline">{unit === "auto" && fields.detected !== "string" ? `Read as ${DETECTION_LABEL[fields.detected]}` : DETECTION_LABEL[fields.detected]}</Badge>
             ) : null
           }
         >
@@ -327,7 +336,7 @@ export default function TimestampClient() {
         {showError ? (
           <Alert variant="error" id="timestamp-error">
             Could not parse <span className="font-mono">{input.trim()}</span> as a
-            Unix epoch or date. Try a 10/13-digit epoch or an ISO 8601 string.
+            Unix epoch or a real calendar date. Try a 10, 13, 16 or 19 digit epoch or an ISO 8601 string.
           </Alert>
         ) : null}
 

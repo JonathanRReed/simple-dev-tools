@@ -145,6 +145,105 @@ export function parseRgbFunction(str: string): Rgba | null {
   return null;
 }
 
+const LAB_ARG = String.raw`(${NUMBER}(?:%|deg|rad|grad|turn)?|none)`;
+const LAB_FAMILY = new RegExp(`^(oklch|oklab|lch|lab)\\(${WS}*${LAB_ARG}${WS}+${LAB_ARG}${WS}+${LAB_ARG}${WS}*(?:/${WS}*(${NUMBER}%?|none)${WS}*)?\\)$`, "i");
+const ANGLE_TO_DEG: Record<string, number> = { "": 1, deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+
+/** Split "12.5%" / "1rad" / "none" into a number and its unit. */
+function splitArg(arg: string): { n: number; unit: string } {
+  if (arg.toLowerCase() === "none") return { n: 0, unit: "" };
+  const unit = /(%|deg|rad|grad|turn)$/i.exec(arg)?.[1]?.toLowerCase() ?? "";
+  return { n: Number(arg.slice(0, arg.length - unit.length)), unit };
+}
+
+/** A number or a percentage of `full`; null for any other unit. */
+function scalar(arg: string, full: number): number | null {
+  const { n, unit } = splitArg(arg);
+  if (!Number.isFinite(n)) return null;
+  if (unit === "") return n;
+  if (unit === "%") return (n / 100) * full;
+  return null;
+}
+
+function hueDegrees(arg: string): number | null {
+  const { n, unit } = splitArg(arg);
+  if (!Number.isFinite(n) || unit === "%") return null;
+  return n * ANGLE_TO_DEG[unit];
+}
+
+/** Linear-light sRGB channel (0..1) to a gamma-encoded 0..255 channel, clipped to the sRGB gamut. */
+function linearToChannel(c: number): number {
+  const sign = c < 0 ? -1 : 1;
+  const abs = Math.abs(c);
+  const encoded = abs <= 0.0031308 ? 12.92 * abs : 1.055 * Math.pow(abs, 1 / 2.4) - 0.055;
+  return clamp01(sign * encoded) * 255;
+}
+
+function oklabToRgb(L: number, a: number, b: number, alpha: number): Rgba {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return {
+    r: linearToChannel(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    g: linearToChannel(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    b: linearToChannel(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    a: alpha,
+  };
+}
+
+/** CIE Lab (D50, as CSS lab() uses) to sRGB, via XYZ and the Bradford D50 to D65 adaptation. */
+function labToRgb(L: number, a: number, b: number, alpha: number): Rgba {
+  const kappa = 24389 / 27;
+  const epsilon = 216 / 24389;
+  const f1 = (L + 16) / 116;
+  const f0 = a / 500 + f1;
+  const f2 = f1 - b / 200;
+  const x = (f0 ** 3 > epsilon ? f0 ** 3 : (116 * f0 - 16) / kappa) * (0.3457 / 0.3585);
+  const y = L > kappa * epsilon ? f1 ** 3 : L / kappa;
+  const z = (f2 ** 3 > epsilon ? f2 ** 3 : (116 * f2 - 16) / kappa) * ((1 - 0.3457 - 0.3585) / 0.3585);
+  const X = 0.955473421488075 * x - 0.02309845494876471 * y + 0.06325924320057072 * z;
+  const Y = -0.0283697093338637 * x + 1.0099953980813041 * y + 0.021041441191917323 * z;
+  const Z = 0.012314014864481998 * x - 0.020507649298898964 * y + 1.330365926242124 * z;
+  return {
+    r: linearToChannel(3.2409699419045226 * X - 1.537383177570094 * Y - 0.4986107602930034 * Z),
+    g: linearToChannel(-0.9692436362808796 * X + 1.8759675015077202 * Y + 0.04155505740717559 * Z),
+    b: linearToChannel(0.05563007969699366 * X - 0.20397695888897652 * Y + 1.0569715142428786 * Z),
+    a: alpha,
+  };
+}
+
+/**
+ * Parse oklch(), oklab(), lch() and lab() into sRGB. Out-of-gamut colors are clipped
+ * per channel. Browsers also return these forms unchanged from getComputedStyle.
+ */
+export function parseLabFunction(str: string): Rgba | null {
+  if (!str) return null;
+  const m = LAB_FAMILY.exec(str.trim());
+  if (!m) return null;
+  const fn = m[1].toLowerCase();
+  const alphaArg = m[5];
+  // An omitted alpha is opaque; an explicit `none` is a missing component, which is zero.
+  const alpha = alphaArg === undefined ? 1 : alphaArg.toLowerCase() === "none" ? 0 : parseAlpha(alphaArg);
+  const ok = fn.startsWith("ok");
+  const L = scalar(m[2], ok ? 1 : 100);
+  if (L === null) return null;
+  const Lc = ok ? Math.min(1, Math.max(0, L)) : Math.min(100, Math.max(0, L));
+  if (fn === "oklab" || fn === "lab") {
+    const a = scalar(m[3], ok ? 0.4 : 125);
+    const b = scalar(m[4], ok ? 0.4 : 125);
+    if (a === null || b === null) return null;
+    return ok ? oklabToRgb(Lc, a, b, alpha) : labToRgb(Lc, a, b, alpha);
+  }
+  const C = scalar(m[3], ok ? 0.4 : 150);
+  const H = hueDegrees(m[4]);
+  if (C === null || H === null) return null;
+  const chroma = Math.max(0, C);
+  const rad = (H * Math.PI) / 180;
+  const a = chroma * Math.cos(rad);
+  const b = chroma * Math.sin(rad);
+  return ok ? oklabToRgb(Lc, a, b, alpha) : labToRgb(Lc, a, b, alpha);
+}
+
 /**
  * Fast-path dictionary for CSS Level 4 named colors + transparent.
  * Avoids DOM element creation and forced layout recalculations for named colors.
@@ -318,7 +417,11 @@ function parseCssColorFast(value: string): Rgba | null {
   const hslParsed = parseHslFunction(value);
   if (hslParsed) return hslParsed;
 
-  // Fast path 4: Named CSS colors (e.g. tomato, rebeccapurple, transparent)
+  // Fast path 4: oklch() / oklab() / lch() / lab(), including this tool's own OKLCH output
+  const labParsed = parseLabFunction(value);
+  if (labParsed) return labParsed;
+
+  // Fast path 5: Named CSS colors (e.g. tomato, rebeccapurple, transparent)
   const name = value.toLowerCase();
   if (Object.hasOwn(NAMED_COLORS, name)) return { ...NAMED_COLORS[name] };
 
@@ -346,12 +449,13 @@ function parseCssColorWithBrowser(value: string): Rgba | null {
     if (sentinelA !== sentinelB) return null;
     if (sentinelA === "") return null;
 
-    // Now read the *computed* form, which normalizes to rgb()/rgba().
+    // Now read the *computed* form. It is rgb()/rgba() for sRGB colors, but
+    // engines keep oklch()/oklab()/lab()/lch() in their own space.
     document.body.appendChild(el);
     const computed = getComputedStyle(el).color;
     document.body.removeChild(el);
 
-    return parseRgbFunction(computed);
+    return parseRgbFunction(computed) ?? parseLabFunction(computed);
   } catch {
     return null;
   }

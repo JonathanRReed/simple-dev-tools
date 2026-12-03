@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import SchemaStudioClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Schema & Types Studio",
   description:
     "Parse JSON, YAML, or OpenAPI specs, read rendered docs, validate payloads, and generate TypeScript or Zod.",
   alternates: {
     canonical: "/studio/schema/",
   },
-};
+});
 
 export default function SchemaStudioPage() {
   return (

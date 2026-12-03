@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import HashClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "File Hash Checker",
   description:
     "Compute SHA-1, SHA-256, SHA-384, and SHA-512 hashes for text or dropped files using Web Crypto and verify checksums.",
   alternates: {
     canonical: "/tools/hash/",
   },
-};
+});
 
 export default function HashPage() {
   return (

@@ -6,6 +6,7 @@ import { RotateCcw, Sparkles } from "lucide-react";
 import type { ToolShortcut } from "@/components/KeyboardShortcuts";
 import ToolShell from "@/components/tool/ToolShell";
 import { useHotkey } from "@/hooks/use-hotkey";
+import { useDisplacedDraft } from "@/hooks/displaced-draft";
 import { readShareParams } from "@/lib/share";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -17,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { ResultPanel } from "@/components/ui/result-panel";
 import { HEX_TABLE } from "@/lib/base64";
 import { parseCssColor, type Rgba, clamp255, clamp01 } from "@/lib/color";
+import { contrastVerdict } from "@/lib/contrast";
 
 /* ------------------------------------------------------------------ *
  * Constants
@@ -344,14 +346,19 @@ export default function ColorClient() {
   const [fgText, setFgText] = useState(DEFAULT_COLOR);
   const [bgText, setBgText] = useState(DEFAULT_BG);
   const hydratedRef = useRef(false);
+  const { load: loadColor, drop: dropColorDraft } = useDisplacedDraft(STORAGE_KEY, DEFAULT_COLOR, (value) => {
+    setText(value);
+    setFgText(value);
+  });
 
   // Hydrate share params first, then fall back to the last-used color from
   // localStorage. Both happen after mount so the first client render matches
   // server markup and avoids a hydration mismatch.
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (params && typeof params.c === "string" && params.c.trim()) {
       const color = params.c;
+      loadColor(color);
       setText(color);
       setFgText(typeof params.fg === "string" ? params.fg : color);
       setBgText(typeof params.bg === "string" ? params.bg : DEFAULT_BG);
@@ -364,7 +371,7 @@ export default function ColorClient() {
       setFgText(stored);
     }
     hydratedRef.current = true;
-  }, []);
+  }, [loadColor]);
 
   // Parse the primary color. parseCssColor mutates the DOM (getComputedStyle),
   // so it runs in a layout effect — never during render. useLayoutEffect keeps
@@ -409,18 +416,9 @@ export default function ColorClient() {
   // Contrast results.
   const contrast = useMemo(() => {
     if (!fg || !bg) return null;
-    const ratio = contrastRatio(fg, bg);
-    // Compare badges against the SAME rounded value the user sees, so a ratio
-    // displayed as e.g. "4.50:1" can't disagree with its PASS/FAIL badges.
-    const shown = Math.round(ratio * 100) / 100;
-    return {
-      ratio,
-      ratioStr: `${shown.toFixed(2)}:1`,
-      aaNormal: shown >= 4.5,
-      aaLarge: shown >= 3,
-      aaaNormal: shown >= 7,
-      aaaLarge: shown >= 4.5,
-    };
+    // Badges use the unrounded ratio. The displayed ratio gets extra digits
+    // near a threshold so it never reads as a pass the badge says failed.
+    return contrastVerdict(contrastRatio(fg, bg));
   }, [fg, bg]);
 
   // The <input type=color> can only hold #rrggbb, so feed it the parsed hex.
@@ -430,6 +428,7 @@ export default function ColorClient() {
 
   const reset = () => {
     clearStoredColor();
+    dropColorDraft();
     setText(DEFAULT_COLOR);
     setFgText(DEFAULT_COLOR);
     setBgText(DEFAULT_BG);

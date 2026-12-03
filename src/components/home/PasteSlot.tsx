@@ -8,9 +8,12 @@ import { ToolTile } from '@/components/ToolIcon';
 import { useDebounced } from '@/hooks/use-stored-state';
 import { isTypingTarget } from '@/hooks/use-single-key-shortcuts';
 import { detect, type Detection } from '@/lib/detect';
-import { handoffUrl } from '@/lib/handoff';
+import { useOpenTool } from '@/hooks/use-open-tool';
+import { canStashHandoff, type HandoffParams } from '@/lib/handoff';
 import { getToolPage, toolCatalog, type ToolMeta } from '@/lib/site';
 import { cn } from '@/lib/utils';
+
+import { usePastedText } from './PastedText';
 
 /** Small, obviously-fake samples so the slot can be tried without a clipboard. */
 const SAMPLES = [
@@ -31,8 +34,9 @@ type Row = {
   title: string;
   detail?: string;
   swatch?: string;
-  /** Destination, computed on activation so a handoff is only queued when used. */
-  open: () => string;
+  href: string;
+  /** Content handed to the tool. The handoff is only queued when the row is used. */
+  params?: HandoffParams;
 };
 
 function rowsFromDetections(items: Detection[]): Row[] {
@@ -46,7 +50,8 @@ function rowsFromDetections(items: Detection[]): Row[] {
       title: item.what,
       detail: item.detail,
       swatch: item.swatch,
-      open: () => handoffUrl(item.href, item.params),
+      href: item.href,
+      params: item.params,
     });
   }
   return rows;
@@ -78,7 +83,7 @@ function suggest(text: string): { rows: Row[]; isFallback: boolean } {
         tool,
         title: tool.title,
         detail: tool.family,
-        open: () => tool.href,
+        href: tool.href,
       })),
       isFallback: false,
     };
@@ -92,10 +97,15 @@ function suggest(text: string): { rows: Row[]; isFallback: boolean } {
  * with the content already loaded. Typing a tool's name finds the tool.
  *
  * Detection is local and synchronous. Opening a result hands the content over
- * through sessionStorage, so it never appears in a URL.
+ * through sessionStorage, so it never appears in a URL. The text is shared
+ * with the key rack below, which lights the keys for what was recognised.
  */
 export default function PasteSlot() {
-  const [value, setValue] = React.useState('');
+  const { text: value, setText: setValue } = usePastedText();
+  const openTool = useOpenTool();
+  // Checked after mount: the server render cannot know, and most browsers allow it.
+  const [storageBlocked, setStorageBlocked] = React.useState(false);
+  React.useEffect(() => setStorageBlocked(!canStashHandoff()), []);
   const debounced = useDebounced(value, 120);
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const resultsId = React.useId();
@@ -106,9 +116,10 @@ export default function PasteSlot() {
   const settled = debounced === value;
   const hasValue = value.trim() !== '';
 
-  const openRow = React.useCallback((row: Row) => {
-    window.location.assign(row.open());
-  }, []);
+  const openRow = React.useCallback(
+    (row: Row) => openTool(row.href, row.params),
+    [openTool]
+  );
 
   // ⌘V anywhere on the page lands in the slot, so there is no need to aim.
   React.useEffect(() => {
@@ -122,7 +133,7 @@ export default function PasteSlot() {
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  }, []);
+  }, [setValue]);
 
   const lineCount = Math.min(8, Math.max(2, value.split('\n').length));
 
@@ -251,6 +262,11 @@ export default function PasteSlot() {
                   </li>
                 ))}
               </ul>
+              {storageBlocked ? (
+                <p className="text-xs text-muted-foreground">
+                  This browser is blocking storage, so if the tool opens empty, paste your text there.
+                </p>
+              ) : null}
             </div>
           )}
         </div>

@@ -8,6 +8,20 @@
 
 export const te = new TextEncoder();
 export const tdFatal = new TextDecoder("utf-8", { fatal: true });
+/** Same as tdFatal, but a leading U+FEFF that was encoded stays in the text. */
+const tdFatalKeepBom = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+const BASE64_CHAR = /[A-Za-z0-9+/=\t\n\f\r ]/;
+
+/** A plain sentence about why text is not Base64, in place of the browser's atob message. */
+export function describeBadBase64(text: string): string {
+  for (let i = 0; i < text.length; i++) {
+    if (!BASE64_CHAR.test(text[i])) {
+      return `That isn't valid Base64. ${JSON.stringify(text[i])} at position ${i + 1} isn't a Base64 character.`;
+    }
+  }
+  return "That isn't valid Base64. The length or the = padding is off.";
+}
 
 // Chunk size for String.fromCharCode.apply (32KB avoiding stack limits)
 const B64_CHUNK_SIZE = 0x8000;
@@ -23,7 +37,12 @@ export function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
+  let bin: string;
+  try {
+    bin = atob(b64);
+  } catch {
+    throw new Error(describeBadBase64(b64));
+  }
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
@@ -35,7 +54,7 @@ export function toBase64(text: string): string {
 
 /** Fatal: throws on invalid UTF-8 rather than emitting replacement chars. */
 export function fromBase64(b64: string): string {
-  return tdFatal.decode(base64ToBytes(b64));
+  return tdFatalKeepBom.decode(base64ToBytes(b64));
 }
 
 export function toBase64Url(b64: string): string {

@@ -16,12 +16,21 @@ import { useHotkey } from "@/hooks/use-hotkey";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { readShareParams } from "@/lib/share";
 import { cn } from "@/lib/utils";
+import {
+  buildOutput,
+  cellInput,
+  extractQuery,
+  firstMalformedRow,
+  pairText,
+  parseRows,
+  tryDecode,
+  type OutputMode,
+  type QueryRow,
+} from "@/lib/query-rows";
 
 const STORAGE_KEY = "sdt:query:input";
 
 const SAMPLE = "https://tools.example.com/search?q=hello+world&page=1&filters=active&filters=paid&tag=dev-tools";
-
-type OutputMode = "query" | "url" | "form";
 
 const MODES: { id: OutputMode; label: string }[] = [
   { id: "query", label: "Query string" },
@@ -29,15 +38,7 @@ const MODES: { id: OutputMode; label: string }[] = [
   { id: "form", label: "Form body" },
 ];
 
-type Row = {
-  id: string;
-  key: string;
-  value: string;
-  keyInput: string;
-  valueInput: string;
-  keyError: boolean;
-  valueError: boolean;
-};
+type Row = QueryRow;
 
 let fallbackIdCounter = 0;
 
@@ -51,111 +52,19 @@ function newId(): string {
   return `row-${fallbackIdCounter}`;
 }
 
-/** Encode a decoded value for application/x-www-form-urlencoded output. */
-function encodeForm(value: string, spacePlus: boolean): string {
-  const encoded = encodeURIComponent(value);
-  return spacePlus ? encoded.replace(/%20/g, "+") : encoded;
-}
-
-/** Try to decode a raw, encoded cell value back to its decoded form. */
-function tryDecode(raw: string, spacePlus: boolean): { ok: true; value: string } | { ok: false } {
-  const prepared = spacePlus ? raw.replace(/\+/g, " ") : raw;
-  try {
-    return { ok: true, value: decodeURIComponent(prepared) };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/** Decode a query/form value: '+' is space, then percent-decode. */
-function decodeForm(value: string): string {
-  try {
-    return decodeURIComponent(value.replace(/\+/g, " "));
-  } catch {
-    return value;
-  }
-}
-
-/** Extract the query string and base URL from a pasted query, URL, or form body. */
-function extractQuery(input: string): { base: string; query: string } {
-  const trimmed = input.trim();
-  if (!trimmed) {
-    return { base: "", query: "" };
-  }
-
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-    try {
-      const url = new URL(trimmed);
-      const base = `${url.origin}${url.pathname}`;
-      const query = url.search.startsWith("?") ? url.search.slice(1) : url.search;
-      return { base, query };
-    } catch {
-      // fall through to raw query parsing
-    }
-  }
-
-  if (trimmed.startsWith("?")) {
-    return { base: "", query: trimmed.slice(1) };
-  }
-
-  return { base: "", query: trimmed };
-}
-
-/** Parse a raw query string into decoded rows, preserving duplicates and order. */
-function parseRows(query: string, showDecoded: boolean, spacePlus: boolean): Row[] {
-  const normalized = query.replace(/\r?\n/g, "&").trim();
-  const segments = normalized.split("&").filter((s) => s.length > 0);
-
-  return segments.map((seg) => {
-    const eq = seg.indexOf("=");
-    const rawKey = eq === -1 ? seg : seg.slice(0, eq);
-    const rawValue = eq === -1 ? "" : seg.slice(eq + 1);
-    const key = decodeForm(rawKey);
-    const value = decodeForm(rawValue);
-
-    return {
-      id: newId(),
-      key,
-      value,
-      keyInput: showDecoded ? key : encodeForm(key, spacePlus),
-      valueInput: showDecoded ? value : encodeForm(value, spacePlus),
-      keyError: false,
-      valueError: false,
-    };
-  });
-}
-
-/** Build the re-encoded output from the current rows and options. */
-function buildOutput(rows: Row[], mode: OutputMode, baseUrl: string, spacePlus: boolean): string {
-  const pairs = rows
-    .map((row) => `${encodeForm(row.key, spacePlus)}=${encodeForm(row.value, spacePlus)}`)
-    .join("&");
-
-  if (!pairs) {
-    return "";
-  }
-
-  if (mode === "url") {
-    const base = baseUrl.trim().replace(/[?#].*$/, "");
-    return base ? `${base}?${pairs}` : `?${pairs}`;
-  }
-
-  return pairs;
-}
-
 /** Recompute the visible input strings for a row after the display/spacing toggle changes. */
 function refreshDisplay(row: Row, showDecoded: boolean, spacePlus: boolean): Row {
   return {
     ...row,
-    keyInput: showDecoded ? row.key : encodeForm(row.key, spacePlus),
-    valueInput: showDecoded ? row.value : encodeForm(row.value, spacePlus),
+    keyInput: cellInput(row.key, row.keyRaw, showDecoded, spacePlus),
+    valueInput: cellInput(row.value, row.valueRaw, showDecoded, spacePlus),
     keyError: false,
     valueError: false,
   };
 }
 
 export default function QueryClient() {
-  const [input, setInput, clearInput] = useStoredState(STORAGE_KEY, "");
+  const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "");
   const [rows, setRows] = useState<Row[]>([]);
   const [baseUrl, setBaseUrl] = useState("");
   const [mode, setMode] = useState<OutputMode>("query");
@@ -168,9 +77,9 @@ export default function QueryClient() {
 
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (!params) return;
-    if (typeof params.q === "string") setInput(params.q);
+    if (typeof params.q === "string") loadInput(params.q);
     if (
       typeof params.mode === "string" &&
       MODES.some((m) => m.id === params.mode)
@@ -191,7 +100,7 @@ export default function QueryClient() {
     }
     const { base, query } = extractQuery(input);
     setBaseUrl(base);
-    setRows(parseRows(query, showDecoded, spacePlus));
+    setRows(parseRows(query, showDecoded, spacePlus, newId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input]);
 
@@ -204,8 +113,8 @@ export default function QueryClient() {
   const serializeRows = useCallback(
     (next: Row[], sp: boolean = spacePlus): string =>
       next
-        .filter((row) => !(row.key === "" && row.value === ""))
-        .map((row) => `${encodeForm(row.key, sp)}=${encodeForm(row.value, sp)}`)
+        .filter((row) => !(row.key === "" && row.value === "" && row.keyRaw === null))
+        .map((row) => pairText(row, sp))
         .join("&"),
     [spacePlus]
   );
@@ -243,6 +152,7 @@ export default function QueryClient() {
     () => rows.some((r) => r.keyError || r.valueError),
     [rows]
   );
+  const malformedRow = useMemo(() => firstMalformedRow(rows), [rows]);
 
   const addRow = useCallback(() => {
     commitRows([
@@ -255,6 +165,9 @@ export default function QueryClient() {
         valueInput: "",
         keyError: false,
         valueError: false,
+        keyRaw: null,
+        valueRaw: null,
+        hasValue: true,
       },
     ]);
   }, [commitRows, rows]);
@@ -273,12 +186,12 @@ export default function QueryClient() {
           if (row.id !== id) return row;
 
           if (showDecoded) {
-            return { ...row, key: next, keyInput: next, keyError: false };
+            return { ...row, key: next, keyInput: next, keyError: false, keyRaw: null };
           }
 
           const res = tryDecode(next, spacePlus);
           if (res.ok) {
-            return { ...row, key: res.value, keyInput: next, keyError: false };
+            return { ...row, key: res.value, keyInput: next, keyError: false, keyRaw: null };
           }
 
           return { ...row, keyInput: next, keyError: true };
@@ -295,12 +208,12 @@ export default function QueryClient() {
           if (row.id !== id) return row;
 
           if (showDecoded) {
-            return { ...row, value: next, valueInput: next, valueError: false };
+            return { ...row, value: next, valueInput: next, valueError: false, valueRaw: null, hasValue: true };
           }
 
           const res = tryDecode(next, spacePlus);
           if (res.ok) {
-            return { ...row, value: res.value, valueInput: next, valueError: false };
+            return { ...row, value: res.value, valueInput: next, valueError: false, valueRaw: null, hasValue: true };
           }
 
           return { ...row, valueInput: next, valueError: true };
@@ -419,7 +332,7 @@ export default function QueryClient() {
                   variant={spacePlus ? "default" : "outline"}
                   onClick={() => handleSpacing(true)}
                   aria-pressed={spacePlus}
-                  aria-label="Encode spaces as plus"
+                  aria-label="Encode spaces as +"
                 >
                   +
                 </Button>
@@ -429,7 +342,7 @@ export default function QueryClient() {
                   variant={!spacePlus ? "default" : "outline"}
                   onClick={() => handleSpacing(false)}
                   aria-pressed={!spacePlus}
-                  aria-label="Encode spaces as percent twenty"
+                  aria-label="Encode spaces as %20"
                 >
                   %20
                 </Button>
@@ -535,9 +448,9 @@ export default function QueryClient() {
                             spellCheck={false}
                             className={cn(
                               "font-mono text-sm",
-                              row.keyError && "border-destructive"
+                              (row.keyError || row.keyRaw !== null) && "border-destructive"
                             )}
-                            aria-invalid={row.keyError}
+                            aria-invalid={row.keyError || row.keyRaw !== null}
                           />
                         </td>
                         <td className="p-2">
@@ -552,9 +465,9 @@ export default function QueryClient() {
                             spellCheck={false}
                             className={cn(
                               "font-mono text-sm",
-                              row.valueError && "border-destructive"
+                              (row.valueError || row.valueRaw !== null) && "border-destructive"
                             )}
-                            aria-invalid={row.valueError}
+                            aria-invalid={row.valueError || row.valueRaw !== null}
                           />
                         </td>
                         <td className="p-2">
@@ -580,6 +493,13 @@ export default function QueryClient() {
               )}
             </div>
           </Field>
+
+          {malformedRow !== -1 && (
+            <Alert variant="warning">
+              Row {malformedRow + 1} has a % that isn&apos;t a valid escape. Cells like that go to the
+              output exactly as typed, so nothing gets encoded twice.
+            </Alert>
+          )}
 
           {hasErrors && (
             <Alert variant="warning">

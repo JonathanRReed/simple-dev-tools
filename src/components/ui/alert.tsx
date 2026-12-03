@@ -34,6 +34,11 @@ export interface AlertProps
   extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof alertVariants> {
   icon?: boolean;
+  /**
+   * False for a copy of a message already announced elsewhere on the page,
+   * so screen readers read it once.
+   */
+  announce?: boolean;
 }
 
 /**
@@ -42,13 +47,13 @@ export interface AlertProps
  * role="alert"; other variants announce politely.
  */
 const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
-  ({ className, variant = "info", icon = true, children, ...props }, ref) => {
+  ({ className, variant = "info", icon = true, announce = true, children, ...props }, ref) => {
     const Icon = ICONS[variant ?? "info"];
     return (
       <div
         ref={ref}
-        role={variant === "error" ? "alert" : "status"}
-        aria-live={variant === "error" ? "assertive" : "polite"}
+        role={announce ? (variant === "error" ? "alert" : "status") : undefined}
+        aria-live={announce ? (variant === "error" ? "assertive" : "polite") : undefined}
         className={cn(alertVariants({ variant }), className)}
         {...props}
       >

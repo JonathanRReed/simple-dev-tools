@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import RegexClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Regex Lab",
   description:
     "Test JavaScript regular expressions with live matches, capture groups, replacements, and shareable links.",
   alternates: {
     canonical: "/tools/regex/",
   },
-};
+});
 
 export default function RegexPage() {
   return (

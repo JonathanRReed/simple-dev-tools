@@ -1,9 +1,9 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import cronstrue from "cronstrue";
+import { describeCron } from "@/lib/cron-text";
 import { ulid } from "ulid";
 import { CronExpressionParser } from "cron-parser";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, RotateCcw } from "lucide-react";
 
 import type { ToolShortcut } from "@/components/KeyboardShortcuts";
 import ToolShell from "@/components/tool/ToolShell";
@@ -92,7 +92,7 @@ function localTimeZone(): string {
 
 export default function IDsCronTool() {
   const [tab, setTab] = useStoredState(LS_TAB, "ids");
-  const [cron, setCron] = useStoredState(LS_EXPR, DEFAULT_CRON);
+  const [cron, setCron, clearCron, loadCron] = useStoredState(LS_EXPR, DEFAULT_CRON);
 
   // IDs tab state
   const [uuid, setUuid] = useState<string>("");
@@ -119,18 +119,22 @@ export default function IDsCronTool() {
     const params = readShareParams();
     if (!params) return;
     if (params.tab === "ids" || params.tab === "cron") setTab(params.tab);
-    if (typeof params.cron === "string") setCron(params.cron);
+    if (typeof params.cron === "string") loadCron(params.cron);
     const effectiveTab =
       params.tab === "ids" || params.tab === "cron" ? params.tab : (tab as "ids" | "cron");
     if (effectiveTab === "ids") {
       if (typeof params.uuid === "string") setUuid(params.uuid);
       if (typeof params.ulid === "string") setUlidValue(params.ulid);
-      if (params.kind === "uuid" || params.kind === "ulid") setBulkKind(params.kind);
+      if (params.kind === "uuid" || params.kind === "ulid") {
+        setBulkKind(params.kind);
+        // The shared batch was generated as this kind, so label it that way.
+        setBulkGenKind(params.kind);
+      }
       if (typeof params.count === "string") setBulkCount(params.count);
       if (typeof params.bulk === "string") setBulkOutput(params.bulk);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setTab, setCron]);
+  }, [setTab, loadCron]);
 
   const uuidInfo = useMemo(() => {
     const value = uuid.trim();
@@ -182,7 +186,7 @@ export default function IDsCronTool() {
   // Cron tab state
   const cronDesc = useMemo(() => {
     try {
-      return { ok: true as const, text: cronstrue.toString(cron, { use24HourTimeFormat: true }) };
+      return { ok: true as const, text: describeCron(cron) };
     } catch (e) {
       // cronstrue throws a plain string (e.g. "Error: cron expression is empty"),
       // not an Error instance, so handle string throws and strip the prefix.
@@ -262,11 +266,11 @@ export default function IDsCronTool() {
     if (ulidValue.trim()) params.ulid = ulidValue.trim();
     if (bulkOutput.trim()) {
       params.bulk = bulkOutput;
-      params.kind = bulkKind;
+      params.kind = bulkGenKind;
       params.count = bulkCount;
     }
     return params;
-  }, [tab, cron, uuid, ulidValue, bulkOutput, bulkKind, bulkCount]);
+  }, [tab, cron, uuid, ulidValue, bulkOutput, bulkGenKind, bulkCount]);
 
   const shortcuts: ToolShortcut[] = useMemo(
     () =>
@@ -447,7 +451,16 @@ export default function IDsCronTool() {
             <Field
               label="Cron expression"
               htmlFor="cron-input"
-              action={<CopyButton value={() => cron} disabled={!cron} />}
+              action={
+                <>
+                  <CopyButton value={() => cron} disabled={!cron} />
+                  {/* Back to the default line; also lets go of an earlier draft a link or paste displaced. */}
+                  <Button type="button" variant="outline" size="sm" onClick={clearCron}>
+                    <RotateCcw aria-hidden="true" />
+                    Reset
+                  </Button>
+                </>
+              }
             >
               <Input
                 id="cron-input"

@@ -162,6 +162,27 @@ try {
   await page.setViewportSize({ width: 1200, height: 630 });
   await page.setContent(await socialCardHtml());
   await page.evaluate(() => document.fonts.ready);
+  // A label may run into its key's padding, as Markdown always has, but must
+  // stay clear of the key's edge. A single word too long for that (Timestamps)
+  // stays whole on one line and gets slightly smaller type instead of breaking.
+  const narrowed = await page.evaluate(() => {
+    const EDGE_CLEARANCE = 3;
+    const out = [];
+    for (const label of document.querySelectorAll('.key span')) {
+      const keyRight = label.closest('.key').getBoundingClientRect().right;
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const overflows = () => text.getBoundingClientRect().right > keyRight - EDGE_CLEARANCE;
+      let size = 15.5;
+      while (overflows() && size > 11) {
+        size -= 0.25;
+        label.style.fontSize = `${size}px`;
+      }
+      if (size < 15.5) out.push(`${label.textContent} at ${size}px`);
+    }
+    return out;
+  });
+  if (narrowed.length) console.log(`Social card labels set smaller to fit: ${narrowed.join(', ')}`);
   await writeFile(new URL('og-image.png', publicDir), await page.screenshot());
 
   console.log(`Brand assets written to ${fileURLToPath(publicDir)}`);

@@ -114,23 +114,34 @@ describe("handoff between pages", () => {
   });
 });
 
-test("without sessionStorage a small handoff degrades to a plain share link", async () => {
-  const { handoffUrl } = await import("./handoff");
-  const { decodeShareState } = await import("./share");
+test("without sessionStorage the handoff never falls back to a URL", async () => {
+  const { handoffUrl, readHandoff } = await import("./handoff");
   const original = (globalThis as { window?: unknown }).window;
-  (globalThis as { window?: unknown }).window = {
+  const win = {
     location: { pathname: "/", hash: "" },
     get sessionStorage(): never {
       throw new Error("blocked");
     },
   };
+  (globalThis as { window?: unknown }).window = win;
   try {
-    const url = handoffUrl("/tools/color/", { c: "#e1bb62" });
-    expect(url.startsWith("/tools/color/#s=")).toBe(true);
-    expect(decodeShareState(url.split("#s=")[1])).toEqual({ c: "#e1bb62" });
-    // Too large for a link: open the tool empty instead of truncating.
+    expect(handoffUrl("/tools/color/", { c: "#e1bb62" })).toBe("/tools/color/");
+    // It waits in memory for a client-side navigation instead.
+    win.location.pathname = "/tools/color/";
+    expect(readHandoff()).toEqual({ c: "#e1bb62" });
     expect(handoffUrl("/tools/json/", { src: "x".repeat(5000) })).toBe("/tools/json/");
+    win.location.pathname = "/tools/json/";
+    expect(readHandoff()).toEqual({ src: "x".repeat(5000) });
   } finally {
     (globalThis as { window?: unknown }).window = original;
   }
+});
+
+test('a lone UTF-16 surrogate survives a share link round trip', () => {
+  for (const text of ['a\ud800b', 'x\udc00', '\ud83d']) {
+    expect(decodeShareState(encodeShareState({ t: text }))).toEqual({ t: text });
+  }
+  // Long enough to be compressed, too.
+  const long = `${'y'.repeat(600)}\ud800`;
+  expect(decodeShareState(encodeShareState({ t: long }))).toEqual({ t: long });
 });

@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useMemo, useState } from "react";
 import { readShareParams } from "@/lib/share";
+import { regexLiteral as toRegexLiteral } from "@/lib/regex-literal";
 import { useRegexEvaluation } from "@/hooks/use-regex-evaluation";
 import { RotateCcw } from "lucide-react";
 
@@ -21,6 +22,7 @@ const FLAG_LIST = [
   { key: "m", label: "m" },
   { key: "s", label: "s" },
   { key: "u", label: "u" },
+  { key: "v", label: "v" },
   { key: "y", label: "y" },
 ] as const;
 
@@ -91,7 +93,7 @@ function safeRegExp(pattern: string, flags: string): { re: RegExp | null; error:
 }
 
 function parseFlags(str: string): FlagsState {
-  const base: FlagsState = { g: false, i: false, m: false, s: false, u: false, y: false };
+  const base: FlagsState = { g: false, i: false, m: false, s: false, u: false, v: false, y: false };
   (str ?? "").split("").forEach((k) => {
     if ((base as any)[k] !== undefined) (base as any)[k] = true;
   });
@@ -107,7 +109,7 @@ function RegexLabInner() {
   const [pattern, setPattern] = useState<string>(DEFAULT_PATTERN);
   const [text, setText] = useState<string>(DEFAULT_TEXT);
   const [replacement, setReplacement] = useState<string>("$&");
-  const [flags, setFlags] = useState<FlagsState>({ g: true, i: false, m: false, s: false, u: false, y: false });
+  const [flags, setFlags] = useState<FlagsState>({ g: true, i: false, m: false, s: false, u: false, v: false, y: false });
   const [sampleValue, setSampleValue] = useState("");
 
   const flagsStr = useMemo(() => buildFlags(flags), [flags]);
@@ -116,11 +118,8 @@ function RegexLabInner() {
   const evaluation = useRegexEvaluation(pattern, flagsStr, text, replacement);
   const error = syntaxError ?? evaluation.error;
 
-  // Effective regex literal /pattern/flags (escape any unescaped forward slashes for display)
-  const regexLiteral = useMemo(
-    () => `/${pattern.replace(/\//g, "\\/")}/${flagsStr}`,
-    [pattern, flagsStr]
-  );
+  // Effective regex literal /pattern/flags, as the engine prints it, so Copy gives a literal that evaluates to the same regex
+  const regexLiteral = useMemo(() => toRegexLiteral(pattern, flagsStr), [pattern, flagsStr]);
 
   // Read old links, but create only fragment links: query strings reach the host.
   useEffect(() => {
@@ -207,7 +206,7 @@ function RegexLabInner() {
     setPattern(DEFAULT_PATTERN);
     setText(DEFAULT_TEXT);
     setReplacement("$&");
-    setFlags({ g: true, i: false, m: false, s: false, u: false, y: false });
+    setFlags({ g: true, i: false, m: false, s: false, u: false, v: false, y: false });
     setSampleValue("");
   };
 
@@ -363,7 +362,7 @@ function RegexLabInner() {
         <TabsContent value="highlight">
           <ResultPanel title="Highlighted Test String" scroll>
             {error ? (
-              <Alert variant="error">{error}</Alert>
+              <Alert variant="error" announce={false}>{error}</Alert>
             ) : (
               <pre className="whitespace-pre-wrap break-words font-mono text-sm leading-6 text-foreground">
                 {segments.map((seg, i) =>
@@ -390,7 +389,7 @@ function RegexLabInner() {
             scroll
           >
             {error ? (
-              <Alert variant="error">{error}</Alert>
+              <Alert variant="error" announce={false}>{error}</Alert>
             ) : evaluation.pending ? (
               <p role="status">Checking pattern…</p>
             ) : matches.length === 0 ? (
@@ -469,7 +468,8 @@ function RegexLabInner() {
             scroll
           >
             {replaced.error ? (
-              <Alert variant="error">{replaced.error}</Alert>
+              // The pattern error is already announced above the tabs.
+              <Alert variant="error" announce={replaced.error !== error}>{replaced.error}</Alert>
             ) : replaced.value === "" ? (
               <p className="font-mono text-sm italic text-muted-foreground">(empty result)</p>
             ) : (
@@ -494,7 +494,7 @@ function RegexLabInner() {
             scroll
           >
             {split.error ? (
-              <Alert variant="error">{split.error}</Alert>
+              <Alert variant="error" announce={split.error !== error}>{split.error}</Alert>
             ) : !split.parts ? (
               <p className="font-mono text-sm text-muted-foreground">No result.</p>
             ) : (
@@ -573,7 +573,7 @@ function RegexLabInner() {
               <div className="ui-label mb-1">Flags</div>
               <ul className="list-disc space-y-0.5 pl-5">
                 <li><code>g</code> global, <code>i</code> ignoreCase, <code>m</code> multiline</li>
-                <li><code>s</code> dotAll, <code>u</code> unicode, <code>y</code> sticky</li>
+                <li><code>s</code> dotAll, <code>u</code> unicode, <code>v</code> unicodeSets, <code>y</code> sticky</li>
               </ul>
             </div>
           </div>

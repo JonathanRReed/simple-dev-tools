@@ -82,7 +82,7 @@ test('typing a tool name finds the tool, and plain prose is not misread', async 
 
 test('the command palette opens pasted content in the right tool', async ({ page }) => {
   await page.goto('/tools/json/');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: /^Search or paste/ }).click();
   await page.getByPlaceholder(/Search tools/).fill('#e1bb62');
   await page.getByRole('option', { name: /Open in Color & Contrast/ }).click();
   await expect(page).toHaveURL(/\/tools\/color\/$/);

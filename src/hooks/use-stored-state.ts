@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useDisplacedDraft, type DisplacedDraftOptions } from "@/hooks/displaced-draft";
+
 /** How long to wait after the last keystroke before writing to localStorage. */
 const PERSIST_DELAY_MS = 300;
 
@@ -17,14 +19,28 @@ const PERSIST_DELAY_MS = 300;
  *
  * String-focused by design — every current tool use case is a string. Callers
  * with structured data can JSON.stringify before storing.
+ *
+ * The fourth element, `load`, is for text arriving from a share link or a
+ * launcher handoff: it sets the value like the setter but keeps the visitor's
+ * saved draft so the tool can offer it back (see displaced-draft). Only
+ * `clear` (the tool's Reset) forgets that draft; editing the value, even back
+ * to `initialValue`, keeps it on offer. `options` names companion settings
+ * restored with the text, or marks this value as such a companion.
  */
 export function useStoredState(
   key: string,
-  initialValue: string
-): [string, (value: string) => void, () => void] {
+  initialValue: string,
+  options?: DisplacedDraftOptions
+): [string, (value: string) => void, () => void, (incoming: string) => void] {
   const [value, setValue] = useState(initialValue);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<{ key: string; value: string } | null>(null);
+  const { load: keepIncoming, drop } = useDisplacedDraft(key, initialValue, (restored) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    pending.current = null;
+    setValue(restored);
+  }, options);
 
   const flush = useCallback(() => {
     if (timer.current) {
@@ -73,6 +89,18 @@ export function useStoredState(
     [key, flush]
   );
 
+  const load = useCallback(
+    (incoming: string) => {
+      const current = pending.current?.key === key ? pending.current.value : undefined;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      pending.current = null;
+      setValue(incoming);
+      keepIncoming(incoming, current);
+    },
+    [key, keepIncoming]
+  );
+
   const clear = useCallback(() => {
     setValue(initialValue);
     if (timer.current) {
@@ -85,9 +113,10 @@ export function useStoredState(
     } catch {
       /* ignore */
     }
-  }, [initialValue, key]);
+    drop();
+  }, [initialValue, key, drop]);
 
-  return [value, update, clear] as const;
+  return [value, update, clear, load] as const;
 }
 
 /**

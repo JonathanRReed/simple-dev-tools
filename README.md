@@ -4,17 +4,19 @@ Browser dev tools that run on your own machine, with no accounts and no backend.
 
 [Live site](https://dev-tools.helloworldfirm.com)
 
+![The home page: a paste box beside the headline, and the 15 tools laid out as keys on a keyboard rack](docs/bench.png)
+
 ## Tools
 
 There are 15 tools in here: API snippets for cURL, Python requests, and JS fetch, a Mermaid editor, a SQLite WASM playground, a regex tester, and text diff. There's also UUID/ULID generation, cron explanations, URL and Base64 encoding, QR codes, JSON/YAML/CSV conversion, OpenAPI and JSON Schema validation, JWT decoding and signing, file hashing, HMACs, Markdown preview, color contrast, and a query string editor. Most editors take dropped files and have keyboard shortcuts, and any tool you've opened before works offline through the service worker.
 
-The home page has one box where you can paste pretty much anything. Drop in a JWT, JSON, a timestamp, a cron line, a hex color, a URL, SQL, or a Mermaid diagram, and it guesses what it is and opens the matching tool with your text already filled in. The ⌘K menu runs the exact same detector and loads after the page settles. All of that logic lives locally in `src/lib/detect.ts` and makes zero network requests.
+The home page has one box where you can paste pretty much anything. Drop in a JWT, JSON, a timestamp, a cron line, a hex color, a URL, SQL, a Mermaid diagram, or a line of `sha256sum` output, and it guesses what it is and opens the matching tool with your text already filled in. The matching keys on the rack below light up too, and pressing one opens that tool with the text. The ⌘K menu runs the exact same detector and loads after the page settles. All of that logic lives locally in `src/lib/detect.ts` and makes zero network requests.
 
 On desktop, the 15 tools sit in the same layout as the left side of a keyboard (`1` to `5`, `Q` to `T`, `A` to `G`). Hit a key to jump straight to that tool, or flip single key shortcuts off from the home page or command palette.
 
 Nothing you type goes to a backend. Share links are the one thing to watch out for since they pack compressed tool state into the URL hash. Treat a share link like a copy of whatever you pasted, and don't put real secrets in one. If your input is too big for a URL, it shows an error instead of creating a broken link.
 
-Opening a pasted item from the home page or ⌘K doesn't make a share link. It hands the text over through `sessionStorage` in `src/lib/handoff.ts` and deletes it as soon as the tool reads it, so it never lands in a URL or your history.
+Opening a pasted item from the home page or ⌘K doesn't make a share link. It hands the text over through `sessionStorage` in `src/lib/handoff.ts` and deletes it as soon as the tool reads it, so it never lands in a URL or your history. If the browser blocks storage, the text waits in memory and the tool opens through a client-side navigation instead. It still never goes in the URL.
 
 ## Develop
 

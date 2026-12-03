@@ -15,6 +15,7 @@ import { ResultPanel } from "@/components/ui/result-panel";
 import { FileDrop } from "@/components/FileDrop";
 import { downloadFile } from "@/lib/download";
 import { readShareParams } from "@/lib/share";
+import { markdownRenderDelay } from "@/lib/markdown-delay";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useStoredState, useDebounced } from "@/hooks/use-stored-state";
 
@@ -217,8 +218,10 @@ ${body}
 }
 
 export default function MarkdownClient() {
-  const [source, setSource] = useStoredState(STORAGE_KEY, "");
-  const debouncedSource = useDebounced(source, 200);
+  const [source, setSource, clearSource, loadSource] = useStoredState(STORAGE_KEY, "");
+  // The wait grows with the document so typing in a large one is not blocked
+  // by a full re-render after every key.
+  const debouncedSource = useDebounced(source, markdownRenderDelay(source.length));
   const [syncScroll, setSyncScroll] = useState(true);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -226,9 +229,9 @@ export default function MarkdownClient() {
   const isEmpty = source.trim() === "";
 
   useEffect(() => {
-    const params = readShareParams();
+    const params = readShareParams({ oncePerArrival: true });
     if (!params) return;
-    if (typeof params.md === "string") setSource(params.md);
+    if (typeof params.md === "string") loadSource(params.md);
     if (params.sync === "0" || params.sync === "1") setSyncScroll(params.sync === "1");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -305,7 +308,8 @@ export default function MarkdownClient() {
   );
 
   const handleSample = () => setSource(SAMPLE);
-  const handleReset = () => setSource("");
+  // Reset also forgets a draft a link or paste set aside.
+  const handleReset = () => clearSource();
 
   const handleDownload = useCallback(() => {
     if (!sanitizedHtml) return;

@@ -54,6 +54,11 @@ function relativeLuminance([r, g, b]: Rgb): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
+/** `fg` laid over `bg` at `alpha`, as `hsl(var(--x) / alpha)` renders. */
+function over(fg: Rgb, bg: Rgb, alpha: number): Rgb {
+  return [0, 1, 2].map((i) => fg[i] * alpha + bg[i] * (1 - alpha)) as Rgb;
+}
+
 function contrast(a: Rgb, b: Rgb): number {
   const la = relativeLuminance(a);
   const lb = relativeLuminance(b);
@@ -140,6 +145,13 @@ describe("theme palettes meet WCAG contrast", () => {
         // Readouts and empty states sit in wells and popovers.
         ["muted-foreground on well", semantic(block, "muted-foreground"), palette(block, "rp-base")],
         ["muted-foreground on popover", semantic(block, "muted-foreground"), popover],
+        // Sidebar group labels are text-sidebar-foreground/70.
+        ["sidebar group label on sidebar", over(semantic(block, "sidebar-foreground"), sidebarBg, 0.7), sidebarBg],
+        // --rp-foam is also a text color: the contrast tool's "Pass", Markdown
+        // links and the OpenAPI GET label.
+        ["rp-foam on well", palette(block, "rp-foam"), palette(block, "rp-base")],
+        ["rp-foam on card", palette(block, "rp-foam"), card],
+        ["rp-foam on background", palette(block, "rp-foam"), bg],
       ];
 
       for (const [label, fg, on] of textPairs) {
@@ -167,6 +179,12 @@ describe("theme palettes meet WCAG contrast", () => {
         // The "runs locally" LED.
         ["LED on card", led, card],
         ["LED on bench", led, bench],
+        // A rack key the paste slot lit: its LED on the keycap face, and its
+        // edge in the primary color against the face and the bench around it.
+        ["LED on key face", led, semantic(block, "secondary")],
+        ["lit key edge on key face", semantic(block, "primary"), semantic(block, "secondary")],
+        ["lit key edge on bench", semantic(block, "primary"), bench],
+        ["lit key edge on background", semantic(block, "primary"), bg],
       ];
 
       for (const [label, fg, on] of uiPairs) {
@@ -185,6 +203,9 @@ describe("theme palettes meet WCAG contrast", () => {
         ["card", card],
         ["rp-base", palette(block, "rp-base")],
         ["bench", bench],
+        // The editor's current line: foreground at 5.5% over the well
+        // (`.cm-activeLine` in CodeEditor.tsx).
+        ["active line", over(semantic(block, "foreground"), palette(block, "rp-base"), 0.055)],
       ];
       const CODE_TOKENS = [
         "comment", "punctuation", "keyword", "string",

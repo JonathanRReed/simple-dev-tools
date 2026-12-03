@@ -17,9 +17,10 @@ import {
  * query-length limits or trigger refetches. Format: `#s=1:<payload>`.
  *
  * All APIs are synchronous, so hydration can happen in a layout effect with no
- * async race against user input. Reads are bounded by MAX_DECOMPRESSED_LENGTH;
- * writes are bounded after the fact by MAX_SHARE_ENCODED_LENGTH, which
- * buildShareUrl checks once the payload is encoded.
+ * async race against user input. Reads are bounded by MAX_DECOMPRESSED_LENGTH,
+ * and so are writes, before compressing; writes are also bounded after the
+ * fact by MAX_SHARE_ENCODED_LENGTH, which buildShareUrl checks once the
+ * payload is encoded.
  */
 
 const SHARE_VERSION = 1;
@@ -88,10 +89,18 @@ function decodeCompressed(payload: string): ShareParams | null {
   }
 }
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const hasLoneSurrogate = (value: string) => LONE_SURROGATE.test(value);
+
 /** Encode share params into the value for the `s` hash/query component. */
 export function encodeShareState(params: ShareParams): string {
+  // Refuse what decodeCompressed would refuse, so no link is made that opens empty.
+  const jsonLength = JSON.stringify(params).length;
+  if (jsonLength > MAX_DECOMPRESSED_LENGTH) throw new ShareUrlTooLargeError(jsonLength);
   const raw = encodeRaw(params);
-  if (raw.length <= COMPRESS_THRESHOLD) return `0:${raw}`;
+  // URLSearchParams turns a lone UTF-16 surrogate into U+FFFD; JSON escapes it, so
+  // such text always takes the JSON codec.
+  if (raw.length <= COMPRESS_THRESHOLD && !Object.values(params).some(hasLoneSurrogate)) return `0:${raw}`;
   try {
     return encodeCompressed(params);
   } catch {
@@ -107,14 +116,94 @@ export function decodeShareState(encoded: string): ShareParams | null {
   return null;
 }
 
+/* ---------- one read per arrival ---------- */
+
+/**
+ * A share link stays in the address bar after it is read, so a reload, or a
+ * Back press that lands on it again, would load it over what the visitor has
+ * typed since. Each arrival is remembered: by its history entry where the
+ * Navigation API exists (a reload keeps the entry, a new visit gets a new one),
+ * otherwise by the page's navigation type. The list lives in sessionStorage,
+ * which outlives a reload but not the tab.
+ */
+const ARRIVALS_KEY = "sdt:share-arrivals";
+const MAX_ARRIVALS = 20;
+/** Links read by this document, for remounts during client-side navigation. */
+const readInDocument = new WeakMap<object, Set<string>>();
+
+type ArrivalWindow = {
+  navigation?: { currentEntry?: { key?: string } | null };
+  performance?: { getEntriesByType?: (type: string) => ArrayLike<{ type?: string }> };
+};
+
+/** Length plus a 32-bit FNV-1a hash: a short stand-in for a long link. */
+function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${text.length}:${(hash >>> 0).toString(36)}`;
+}
+
+function entryKey(): string | null {
+  try {
+    return (window as unknown as ArrivalWindow).navigation?.currentEntry?.key ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function pageWasReloaded(): boolean {
+  try {
+    const type = (window as unknown as ArrivalWindow).performance?.getEntriesByType?.("navigation")?.[0]?.type;
+    return type === "reload" || type === "back_forward";
+  } catch {
+    return false;
+  }
+}
+
+/** True the first time this arrival reads `hash`; false on a reload or a repeat read. */
+function firstReadOfArrival(hash: string): boolean {
+  const entry = entryKey();
+  const mark = `${window.location.pathname}|${entry ?? ""}|${fingerprint(hash)}`;
+  let seenHere = readInDocument.get(window);
+  if (!seenHere) readInDocument.set(window, (seenHere = new Set()));
+  if (seenHere.has(mark)) return false;
+  seenHere.add(mark);
+  let seen: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(ARRIVALS_KEY) ?? "[]");
+    if (Array.isArray(parsed)) seen = parsed.filter((item): item is string => typeof item === "string");
+  } catch {
+    /* blocked or unreadable: only this document remembers */
+  }
+  // With an entry key, the same mark means the same history entry.
+  if (seen.includes(mark) && (entry !== null || pageWasReloaded())) return false;
+  try {
+    const next = [...seen.filter((item) => item !== mark), mark].slice(-MAX_ARRIVALS);
+    window.sessionStorage.setItem(ARRIVALS_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
+
 /**
  * Read state addressed to this page: a share link in the location hash
- * (`#s=…`) if there is one, otherwise a pending handoff. Synchronous.
+ * (`#s=…`), otherwise a pending handoff. Synchronous.
+ *
+ * A tool that keeps its fields in local storage passes `oncePerArrival`, so a
+ * reload shows what the visitor has typed since instead of loading the link
+ * over it. A tool that keeps nothing reads the link on every load: after a
+ * reload the link is the only copy of what it showed.
  */
-export function readShareParams(): ShareParams | null {
+export function readShareParams(options: { oncePerArrival?: boolean } = {}): ShareParams | null {
   if (typeof window === "undefined") return null;
   const hash = window.location.hash;
-  if (hash.startsWith("#s=")) return decodeShareState(hash.slice(3));
+  if (hash.startsWith("#s=") && (!options.oncePerArrival || firstReadOfArrival(hash))) {
+    return decodeShareState(hash.slice(3));
+  }
   return readHandoff();
 }
 

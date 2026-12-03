@@ -20,6 +20,7 @@ import { RecentToolsProvider } from '@/hooks/use-recent-tools';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { siteConfig } from '@/lib/site';
+import { siteOpenGraph, siteTwitter } from '@/lib/social';
 import { siteJsonLd } from '@/lib/structured-data';
 
 // Self-hosted (vendored) fonts — no build-time network fetch, so the static
@@ -69,34 +70,8 @@ export const metadata: Metadata = {
   alternates: {
     canonical: '/',
   },
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    siteName: siteConfig.name,
-    title: `${siteConfig.name} | Developer tools by ${siteConfig.author.name}`,
-    description: siteConfig.description,
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: `${siteConfig.name} by ${siteConfig.author.name}`,
-      },
-      {
-        url: '/simple_dev_tools_logo_assets/simple-dev-tools-favicon-512x512.png',
-        width: 512,
-        height: 512,
-        alt: siteConfig.name,
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: `${siteConfig.name} | Developer tools by ${siteConfig.author.name}`,
-    description: siteConfig.description,
-    creator: siteConfig.author.handle,
-    images: ['/og-image.png'],
-  },
+  openGraph: siteOpenGraph,
+  twitter: siteTwitter,
   icons: {
     icon: [
       { url: '/simple_dev_tools_logo_assets/favicon.ico', sizes: 'any' },

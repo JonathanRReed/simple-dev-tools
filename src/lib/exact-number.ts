@@ -67,7 +67,7 @@ export function findInexactJsonNumbers(text: string): string[] {
     if (c === '-' || (c >= '0' && c <= '9')) {
       const m = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y; m.lastIndex = i;
       const token = m.exec(text)?.[0];
-      if (token) { if (!isRepresentable(token)) found.push(token); i += token.length - 1; }
+      if (token) { if ((token.length > 15 || /[eE]/.test(token)) && !isRepresentable(token)) found.push(token); i += token.length - 1; }
     }
   }
   return found;
@@ -80,7 +80,7 @@ class Literal {
 const literalTag = { identify: (v: unknown) => v instanceof Literal, tag: 'tag:yaml.org,2002:float', default: true, test: /^\b$/, resolve: (s: string) => s, stringify: ({ value }: { value: unknown }) => (value as Literal).yaml };
 
 /** JSON spelling of a YAML numeric scalar, or null when JSON has none (.inf, .nan). */
-function yamlNumberToJson(source: string, value: number | bigint): string | null {
+export function yamlNumberToJson(source: string, value: number | bigint): string | null {
   if (JSON_NUMBER.test(source)) return source;
   if (typeof value === 'bigint') return String(value);
   if (!Number.isFinite(value)) return null;
@@ -142,21 +142,29 @@ export function parseYamlExact(text: string): unknown {
   return doc.toJS();
 }
 
-/** Ajv sees Numbers only. Returns the Number tree plus the rounded values that came from ExactNumber. */
-export function toAjvInput(value: unknown): { value: unknown; rounded: number[]; exactPaths: string[] } {
+const pointerToken = (key: string | number) => String(key).replace(/~/g, '~0').replace(/\//g, '~1');
+
+/**
+ * Ajv sees Numbers only. Returns the Number tree plus the rounded values that came from ExactNumber,
+ * and `texts`: the original digits of each number Ajv gets exactly but that JavaScript prints
+ * differently (2^63 prints as 9223372036854776000), by JSON Pointer, for withExactMultipleOf.
+ */
+export function toAjvInput(value: unknown): { value: unknown; rounded: number[]; exactPaths: string[]; texts: Map<string, string> } {
   const rounded: number[] = [];
   const exactPaths: string[] = [];
-  const walk = (v: unknown, path: string): unknown => {
+  const texts = new Map<string, string>();
+  const walk = (v: unknown, path: string, pointer: string): unknown => {
     if (v instanceof ExactNumber) {
       const n = Number(v.literal);
       if (!holdsExactly(v.literal)) { rounded.push(n); exactPaths.push(`${path || '/'} = ${v.literal}`); }
+      else texts.set(pointer, v.literal);
       return n;
     }
-    if (Array.isArray(v)) return v.map((x, i) => walk(x, `${path}/${i}`));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, `${path}/${k}`)]));
+    if (Array.isArray(v)) return v.map((x, i) => walk(x, `${path}/${i}`, `${pointer}/${i}`));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, `${path}/${k}`, `${pointer}/${pointerToken(k)}`)]));
     return v;
   };
-  return { value: walk(value, ''), rounded, exactPaths };
+  return { value: walk(value, '', ''), rounded, exactPaths, texts };
 }
 
 function numbersIn(v: unknown, out: number[] = []): number[] {
@@ -177,13 +185,78 @@ function hasKey(v: unknown, key: string, pred: (x: unknown) => boolean): boolean
  * monotonic, so a comparison can only flip when the data number and a rounded schema
  * number become equal. Inexact data numbers and inexact multipleOf are not decidable.
  */
-export function exactValidationStatus(schema: unknown, data: unknown): { exact: true } | { exact: false; reason: string } {
+export function exactValidationStatus(
+  schema: unknown,
+  data: unknown,
+  { texts = true }: { texts?: boolean } = {}
+): { exact: true } | { exact: false; reason: string } {
   const s = toAjvInput(schema);
   const d = toAjvInput(data);
   if (d.exactPaths.length) return { exact: false, reason: `data numbers exceed JavaScript precision: ${d.exactPaths.join(', ')}` };
   if (hasKey(schema, 'multipleOf', (x) => x instanceof ExactNumber)) return { exact: false, reason: 'multipleOf exceeds JavaScript precision' };
+  // `texts: false` means the validator will not get toAjvInput(data).texts, so it would read
+  // 2^63 from its printed form; multipleOf on such a number cannot be decided then.
+  if (!texts && d.texts.size && hasKey(schema, 'multipleOf', (x) => typeof x === 'number')) {
+    const shown = [...d.texts].map(([pointer, literal]) => `${pointer || '/'} = ${literal}`).join(', ');
+    return { exact: false, reason: `multipleOf needs the original digits of data numbers JavaScript prints differently: ${shown}` };
+  }
   const ties = new Set(s.rounded);
   const tied = numbersIn(d.value).filter((n) => ties.has(n));
   if (tied.length) return { exact: false, reason: `data ${tied.join(', ')} equals a rounded schema value (${s.exactPaths.join(', ')})` };
   return { exact: true };
+}
+
+/** Decimal mantissa and exponent of a finite Number, from its shortest round-trip text. */
+function decimalParts(n: number): { mantissa: bigint; exponent: bigint } | null {
+  return literalParts(String(n));
+}
+
+/** Decimal mantissa and exponent of a JSON number literal. */
+function literalParts(literal: string): { mantissa: bigint; exponent: bigint } | null {
+  const key = decimalKey(literal);
+  if (key === null) return null;
+  const at = key.indexOf('e');
+  if (at === -1) return { mantissa: 0n, exponent: 0n };
+  return { mantissa: BigInt(key.slice(0, at)), exponent: BigInt(key.slice(at + 1)) };
+}
+
+/**
+ * JSON Schema multipleOf on decimal values: true when data / divisor is an integer in
+ * exact decimal arithmetic. `dataText` is the number's original digits when it has them
+ * (2^63 written out); otherwise its shortest text is its literal value, as parseJsonExact
+ * guarantees for plain Numbers (0.3 against 0.1 passes, 0.35 does not).
+ */
+export function isExactMultiple(data: number, divisor: number, dataText?: string): boolean {
+  if (!Number.isFinite(data) || !Number.isFinite(divisor) || !(divisor > 0)) return false;
+  if (data === 0) return true;
+  const a = dataText === undefined ? decimalParts(data) : literalParts(dataText);
+  const b = decimalParts(divisor);
+  if (!a || !b || b.mantissa === 0n) return false;
+  const shift = a.exponent - b.exponent;
+  return shift >= 0n
+    ? (a.mantissa * 10n ** shift) % b.mantissa === 0n
+    : a.mantissa % (b.mantissa * 10n ** -shift) === 0n;
+}
+
+type KeywordAjv = {
+  removeKeyword(keyword: string): unknown;
+  addKeyword(definition: never): unknown;
+};
+
+/**
+ * Replace Ajv's binary floating-point multipleOf with the exact decimal check. Pass
+ * toAjvInput(data).texts so a number JavaScript prints differently is read from its
+ * original digits.
+ */
+export function withExactMultipleOf<T extends KeywordAjv>(ajv: T, texts?: ReadonlyMap<string, string>): T {
+  ajv.removeKeyword('multipleOf');
+  const validate = function exactMultipleOf(divisor: number, data: number, _parentSchema?: unknown, dataCxt?: { instancePath?: string }): boolean {
+    const ok = isExactMultiple(data, divisor, texts?.get(dataCxt?.instancePath ?? ''));
+    (validate as unknown as { errors: unknown[] | null }).errors = ok
+      ? null
+      : [{ keyword: 'multipleOf', message: `must be multiple of ${divisor}`, params: { multipleOf: divisor } }];
+    return ok;
+  };
+  ajv.addKeyword({ keyword: 'multipleOf', type: 'number', schemaType: 'number', errors: true, validate } as never);
+  return ajv;
 }
