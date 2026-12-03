@@ -38,3 +38,9 @@ test('CSV refuses an unterminated quoted field and says where it opened', () => 
   expect(() => parseCsv('a,b\r\n1,"2')).toThrow('The quote that opens on line 2 never closes.');
   expect(() => parseCsv('a\n"x\ny\nz')).toThrow('line 2');
 });
+
+test('a number whose digits survive a JavaScript number converts, even past 2^53', () => {
+  const { rows, warnings } = parseCsvWithReport('v\n1e16\n10000000000000000\n9007199254740993');
+  expect(rows).toEqual([{ v: 1e16 }, { v: 1e16 }, { v: '9007199254740993' }]);
+  expect(warnings).toEqual(['Kept 1 number as text because JavaScript would round it. The first is 9007199254740993 on row 4.']);
+});

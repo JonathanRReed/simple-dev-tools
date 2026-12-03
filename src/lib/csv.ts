@@ -121,7 +121,7 @@ export function parseCsvGrid(text: string): string[][] {
 
 const NUMERIC_RE = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
-/** Marks a numeric-looking cell kept as text because a JS number would round it. */
+/** Marks a numeric-looking cell kept as text because a JS number would change its value. */
 const INEXACT = Symbol("inexact");
 const ESCAPE_RE = /[",\r\n]/;
 const QUOTE_RE = /"/g;
@@ -150,9 +150,10 @@ function coerceCell(raw: string): unknown {
       const num = Number(raw);
       if (Number.isFinite(num)) {
         // Up to 15 digits with no exponent always round-trips; longer ones are checked.
+        // A number whose value a JavaScript number keeps (1e16 included) converts;
+        // only one it would change stays text.
         if (len <= 15 && !/[eE]/.test(raw)) return num;
-        if (isRepresentable(raw) && (!Number.isInteger(num) || Number.isSafeInteger(num))) return num;
-        return INEXACT;
+        return isRepresentable(raw) ? num : INEXACT;
       }
     }
   }
