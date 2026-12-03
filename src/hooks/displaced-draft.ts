@@ -96,7 +96,8 @@ function withdraw(key: string) {
 
 /** Put back every draft on offer on this page. */
 export function restoreDisplacedDrafts(): void {
-  for (const restore of [...restorers.values()]) restore();
+  // Each restore removes its own entry; a Map allows that while iterating.
+  for (const restore of restorers.values()) restore();
 }
 
 const subscribe = (listener: () => void) => {
