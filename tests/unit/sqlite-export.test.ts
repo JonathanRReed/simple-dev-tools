@@ -6,7 +6,7 @@ test('JSON and CSV exports write 64-bit integers as exact decimal numbers', () =
   const json = resultsToJson(results);
   expect(json).toContain('"id": 9007199254740993');
   expect(json).toContain('"max_id": 9223372036854775807');
-  expect(JSON.parse(json)).toEqual([{ id: 9007199254740992, max_id: 9223372036854775807, f: 1.25 }]);
+  expect(JSON.parse(json)).toEqual([{ id: Number('9007199254740993'), max_id: Number('9223372036854775807'), f: 1.25 }]);
   expect(resultsToCsv(results)).toBe('id,max_id,f\n9007199254740993,9223372036854775807,1.25');
 });
 
