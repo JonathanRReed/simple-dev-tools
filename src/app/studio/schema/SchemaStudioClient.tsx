@@ -9,6 +9,7 @@ import {
   parseYamlExact,
   supportsExactJson,
   toAjvInput,
+  withExactMultipleOf,
   yamlToJsonExact,
 } from "@/lib/exact-number";
 import { AlignLeft, Download, RotateCcw, Sparkles, Wand2 } from "lucide-react";
@@ -132,6 +133,9 @@ async function createAjv(dialect: "2020" | "2019" | "draft07"): Promise<AjvInsta
     const { default: AjvCtor } = await import("ajv");
     instance = new AjvCtor({ allErrors: true, strict: false });
   }
+  // Check multipleOf in exact decimal arithmetic: Ajv's own check divides
+  // binary floats, so 0.3 against 0.1 failed.
+  withExactMultipleOf(instance);
   // Register format keywords (date-time, email, uri, …) so they resolve instead
   // of being reported as unknown keywords.
   addFormatsFn(instance as any);

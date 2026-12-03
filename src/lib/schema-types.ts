@@ -86,6 +86,11 @@ const tsTypeFromSchema =
     if (schema === false) return "never";
     if (schema === true) return "unknown";
     if (!schema || typeof schema !== "object") return "any";
+    // OpenAPI 3.0 marks a nullable schema with nullable: true (ignored next to $ref).
+    if (schema.nullable === true && !schema.$ref) {
+      const inner = convertSchemaToType({ ...schema, nullable: false });
+      return inner === "null" ? inner : `${inner} | null`;
+    }
     if (schema.$ref && typeof schema.$ref === "string") {
       // External/remote refs can't be resolved in-browser — emit a safe
       // `unknown` instead of a dangling identifier with no declaration.
@@ -140,7 +145,8 @@ const tsTypeFromSchema =
           }
           entries.push(`  [k: string]: ${ap};`);
         }
-        if (!entries.length) return "Record<string, never>";
+        // With no declared properties, the object is open unless additionalProperties is false.
+        if (!entries.length) return schema.additionalProperties === false ? "Record<string, never>" : "Record<string, unknown>";
         return `{\n${entries.join("\n")}\n}`;
       }
       default: {
@@ -220,7 +226,7 @@ const emitTsDeclaration =
   (name: string, schema: JSONSchema): string => {
     const typeExpr = tsTypeFromSchema(schema).trim();
     const doc = jsDoc(schema);
-    if (typeExpr.startsWith("{")) return `${doc}export interface ${name} ${typeExpr}`;
+    if (typeExpr.startsWith("{") && typeExpr.endsWith("}")) return `${doc}export interface ${name} ${typeExpr}`;
     return `${doc}export type ${name} = ${typeExpr};`;
   };
 
@@ -243,6 +249,11 @@ const zodFromSchema =
     if (schema === false) return "z.never()";
     if (schema === true) return "z.unknown()";
     if (!schema || typeof schema !== "object") return "z.any()";
+    // OpenAPI 3.0 marks a nullable schema with nullable: true (ignored next to $ref).
+    if (schema.nullable === true && !schema.$ref) {
+      const inner = convertSchemaToZod({ ...schema, nullable: false });
+      return inner === "z.null()" ? inner : `${inner}.nullable()`;
+    }
     if (schema.$ref && typeof schema.$ref === "string") {
       // External/remote refs can't be resolved in-browser — emit a safe
       // z.unknown() instead of referencing a Schema const that never exists.
