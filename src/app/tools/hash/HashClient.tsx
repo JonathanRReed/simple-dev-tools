@@ -13,7 +13,7 @@ import { ResultPanel } from "@/components/ui/result-panel";
 import { Alert } from "@/components/ui/alert";
 import { FileDrop } from "@/components/FileDrop";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { useStoredState, useDebounced } from "@/hooks/use-stored-state";
+import { useDebounced } from "@/hooks/use-stored-state";
 import { toHex } from "@/lib/base64";
 import { readHandoff } from "@/lib/handoff";
 
@@ -21,6 +21,7 @@ type Mode = "text" | "file";
 type Algorithm = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
 
 const ALGORITHMS: Algorithm[] = ["SHA-1", "SHA-256", "SHA-384", "SHA-512"];
+/** Where older versions kept the text. It is treated as secret, so no longer stored. */
 const STORAGE_KEY = "sdt:hash:text";
 const SAMPLE_TEXT = "The quick brown fox jumps over the lazy dog";
 
@@ -61,7 +62,7 @@ async function hashAll(data: ArrayBuffer): Promise<Record<Algorithm, string>> {
 
 export default function HashClient() {
   const [mode, setMode] = useState<Mode>("text");
-  const [text, setText] = useStoredState(STORAGE_KEY, "");
+  const [text, setText] = useState("");
   const debouncedText = useDebounced(text, 250);
 
   const [file, setFile] = useState<File | null>(null);
@@ -78,6 +79,11 @@ export default function HashClient() {
   // Text or an expected digest pasted into the home slot arrives as a one-shot
   // handoff. It never travels in a URL, so there is still no share link here.
   useEffect(() => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
     const handed = readHandoff();
     if (!handed) return;
     if (typeof handed.text === "string") {
@@ -85,7 +91,7 @@ export default function HashClient() {
       setText(handed.text);
     }
     if (typeof handed.expected === "string") setExpected(handed.expected);
-  }, [setText]);
+  }, []);
 
   const genRef = useRef(0);
   const fileReadRef = useRef(0);
