@@ -1,3 +1,5 @@
+import { findInexactJsonNumbers, isRepresentable } from './exact-number';
+
 /** Reject a number that JSON or YAML output would not reproduce exactly. */
 export function assertSafeJsonNumber(item: unknown): void {
   if (typeof item === 'number' && (!Number.isFinite(item) || (Number.isInteger(item) && !Number.isSafeInteger(item)))) {
@@ -31,8 +33,20 @@ export function assertSafeJsonNumbers(value: unknown): void {
     }
   }
 }
+/** Reject a decimal literal that a JavaScript number would round (0.1234567890123456789, 1e-400). */
+export function assertExactDecimal(literal: string): void {
+  if (!isRepresentable(literal)) throw new Error(inexactMessage(literal));
+}
+
+function inexactMessage(literal: string): string {
+  const shown = literal.length > 40 ? `${literal.slice(0, 40)}…` : literal;
+  return `This document has a number JavaScript can't hold exactly: ${shown}. To avoid changing it, formatting and conversion are disabled. Quote it as a string to keep it as written.`;
+}
+
 export function parseJsonWithoutUnsafeIntegers(text: string): unknown {
   const value: unknown = JSON.parse(text);
   assertSafeJsonNumbers(value);
+  const inexact = findInexactJsonNumbers(text);
+  if (inexact.length) throw new Error(inexactMessage(inexact[0]));
   return value;
 }

@@ -2,10 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Sparkles, AlignLeft, Minimize2, ArrowDownAZ } from "lucide-react";
-import YAML from "yaml";
-import { parseJsonWithoutUnsafeIntegers } from "@/lib/json-precision";
-import { parseYamlWithoutUnsafeIntegers } from "@/lib/yaml-precision";
-import { assertAcyclic } from "@/lib/acyclic";
+import { guardDepth, parseWorkbenchSource, serializeWorkbench, sortKeysDeep } from "@/lib/workbench";
 
 import ToolShell from "@/components/tool/ToolShell";
 import { FileDrop } from "@/components/FileDrop";
@@ -17,7 +14,6 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ResultPanel } from "@/components/ui/result-panel";
-import { parseCsv, toCsv } from "@/lib/csv";
 import { NO_VALUE, resolvePath } from "@/lib/json-path";
 import { readShareParams } from "@/lib/share";
 import { downloadFile } from "@/lib/download";
@@ -48,19 +44,6 @@ const SAMPLE = `{
 /* ------------------------------------------------------------------ */
 /* Transforms                                                          */
 /* ------------------------------------------------------------------ */
-
-/** Recursively sort object keys (arrays keep order, elements recursed). */
-function sortKeysDeep(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeysDeep);
-  if (value !== null && typeof value === "object") {
-    const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
-      sorted[key] = sortKeysDeep((value as Record<string, unknown>)[key]);
-    }
-    return sorted;
-  }
-  return value;
-}
 
 function topLevelType(value: unknown): string {
   if (value === null) return "null";
@@ -141,24 +124,8 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/* ------------------------------------------------------------------ */
-/* Parse + serialize by format                                         */
-/* ------------------------------------------------------------------ */
-
-function parseSource(text: string, format: Format): unknown {
-  if (format === "json") return parseJsonWithoutUnsafeIntegers(text);
-  if (format === "yaml") {
-    const value = parseYamlWithoutUnsafeIntegers(text);
-    assertAcyclic(value);
-    return value;
-  }
-  return parseCsv(text);
-}
-
-function serialize(value: unknown, format: Format): string {
-  if (format === "json") return JSON.stringify(value, null, 2);
-  if (format === "yaml") return YAML.stringify(value);
-  return toCsv(value);
+function serialize(value: unknown, format: Format, verb?: string): string {
+  return serializeWorkbench(value, format, verb);
 }
 
 /* ------------------------------------------------------------------ */
@@ -199,18 +166,24 @@ export default function JsonClient() {
   // benign "no value yet" state (error: null, value: null) — the UI guards on
   // isEmpty separately, so this never renders as a real error.
 
-  const parsed = useMemo<{ value: unknown; error: string | null }>(() => {
+  const parsed = useMemo<{ value: unknown; error: string | null; warnings: string[] }>(() => {
     if (debouncedSource.trim() === "") {
-      return { value: null, error: null };
+      return { value: null, error: null, warnings: [] };
     }
     try {
-      const value = parseSource(debouncedSource, sourceFormat);
-      return { value, error: null };
+      const { value, warnings } = parseWorkbenchSource(debouncedSource, sourceFormat);
+      return { value, error: null, warnings };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      return { value: null, error: msg };
+      return { value: null, error: msg, warnings: [] };
     }
   }, [debouncedSource, sourceFormat]);
+
+  // A Format, Minify or Sort keys press that could not finish says why here.
+  // It is tied to the source it was about, so editing the source clears it.
+  const [actionFailure, setActionFailure] = useState<{ source: string; message: string } | null>(null);
+  const actionError = actionFailure && actionFailure.source === source ? actionFailure.message : null;
+  const setActionError = (message: string | null) => setActionFailure(message === null ? null : { source, message });
 
   const isValid = !isEmpty && parsed.error === null;
 
@@ -269,18 +242,19 @@ export default function JsonClient() {
 
   /* ----- Actions (operate on the source textarea) ----- */
 
-  const applyToSource = (transform: (value: unknown) => unknown, format: Format) => {
+  const applyToSource = (transform: (value: unknown) => unknown, format: Format, verb: string) => {
     if (!isValid) return;
     try {
-      const next = serialize(transform(parsed.value), format);
+      const next = serialize(guardDepth(verb, () => transform(parsed.value)), format, verb);
       setSource(next);
       setSourceFormat(format);
-    } catch {
-      /* ignore — invalid transform; UI already shows parse state */
+      setActionError(null);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
     }
   };
 
-  const handleFormat = () => applyToSource((v) => v, "json");
+  const handleFormat = () => applyToSource((v) => v, "json", "format");
 
   useHotkey(
     "mod+enter",
@@ -293,15 +267,16 @@ export default function JsonClient() {
     { allowInInput: true }
   );
 
-  const handleSortKeys = () => applyToSource((v) => sortKeysDeep(v), sourceFormat === "csv" ? "json" : sourceFormat);
+  const handleSortKeys = () => applyToSource((v) => sortKeysDeep(v), sourceFormat === "csv" ? "json" : sourceFormat, "sort");
 
   const handleMinify = () => {
     if (!isValid) return;
     try {
-      setSource(JSON.stringify(parsed.value));
+      setSource(guardDepth("minify", () => JSON.stringify(parsed.value)));
       setSourceFormat("json");
-    } catch {
-      /* ignore */
+      setActionError(null);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -421,6 +396,9 @@ export default function JsonClient() {
           ) : (
             <Alert variant="error">{parsed.error || "Could not parse the source."}</Alert>
           )}
+          {isValid && parsed.warnings.map((warning) => (
+            <Alert key={warning} variant="warning">{warning}</Alert>
+          ))}
 
           {/* Action row */}
           <div className="flex flex-wrap items-center gap-2">
@@ -437,6 +415,7 @@ export default function JsonClient() {
               Sort keys
             </Button>
           </div>
+          {actionError ? <Alert variant="error">{actionError}</Alert> : null}
 
           {/* Stats line */}
           <div className="flex flex-wrap items-center gap-2 well px-3 py-2 font-mono text-xs text-muted-foreground">

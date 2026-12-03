@@ -67,7 +67,7 @@ export function findInexactJsonNumbers(text: string): string[] {
     if (c === '-' || (c >= '0' && c <= '9')) {
       const m = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y; m.lastIndex = i;
       const token = m.exec(text)?.[0];
-      if (token) { if (!isRepresentable(token)) found.push(token); i += token.length - 1; }
+      if (token) { if ((token.length > 15 || /[eE]/.test(token)) && !isRepresentable(token)) found.push(token); i += token.length - 1; }
     }
   }
   return found;
@@ -80,7 +80,7 @@ class Literal {
 const literalTag = { identify: (v: unknown) => v instanceof Literal, tag: 'tag:yaml.org,2002:float', default: true, test: /^\b$/, resolve: (s: string) => s, stringify: ({ value }: { value: unknown }) => (value as Literal).yaml };
 
 /** JSON spelling of a YAML numeric scalar, or null when JSON has none (.inf, .nan). */
-function yamlNumberToJson(source: string, value: number | bigint): string | null {
+export function yamlNumberToJson(source: string, value: number | bigint): string | null {
   if (JSON_NUMBER.test(source)) return source;
   if (typeof value === 'bigint') return String(value);
   if (!Number.isFinite(value)) return null;
