@@ -364,7 +364,7 @@ function RegexLabInner() {
         <TabsContent value="highlight">
           <ResultPanel title="Highlighted Test String" scroll>
             {error ? (
-              <Alert variant="error">{error}</Alert>
+              <Alert variant="error" announce={false}>{error}</Alert>
             ) : (
               <pre className="whitespace-pre-wrap break-words font-mono text-sm leading-6 text-foreground">
                 {segments.map((seg, i) =>
@@ -391,7 +391,7 @@ function RegexLabInner() {
             scroll
           >
             {error ? (
-              <Alert variant="error">{error}</Alert>
+              <Alert variant="error" announce={false}>{error}</Alert>
             ) : evaluation.pending ? (
               <p role="status">Checking pattern…</p>
             ) : matches.length === 0 ? (

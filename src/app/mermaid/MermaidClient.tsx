@@ -378,7 +378,7 @@ export default function MermaidClient() {
                 variant="outline"
                 size="sm"
                 onClick={handleZoomReset}
-                aria-label="Reset zoom"
+                aria-label={`${Math.round(zoom * 100)}%, reset zoom`}
                 title="Reset zoom"
               >
                 <span className="font-mono tabular-nums">{Math.round(zoom * 100)}%</span>

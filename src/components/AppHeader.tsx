@@ -55,7 +55,7 @@ export default function AppHeader() {
           type="button"
           onClick={() => setOpen(true)}
           className="well inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:w-56"
-          aria-label="Search"
+          aria-label="Search or paste"
           aria-keyshortcuts="Meta+K Control+K"
         >
           <Search className="size-4 shrink-0" aria-hidden="true" />

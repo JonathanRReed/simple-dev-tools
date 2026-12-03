@@ -419,7 +419,7 @@ export default function QueryClient() {
                   variant={spacePlus ? "default" : "outline"}
                   onClick={() => handleSpacing(true)}
                   aria-pressed={spacePlus}
-                  aria-label="Encode spaces as plus"
+                  aria-label="Encode spaces as +"
                 >
                   +
                 </Button>
@@ -429,7 +429,7 @@ export default function QueryClient() {
                   variant={!spacePlus ? "default" : "outline"}
                   onClick={() => handleSpacing(false)}
                   aria-pressed={!spacePlus}
-                  aria-label="Encode spaces as percent twenty"
+                  aria-label="Encode spaces as %20"
                 >
                   %20
                 </Button>
