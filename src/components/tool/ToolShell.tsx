@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { KeyboardShortcutsDialog, type ToolShortcut } from "@/components/KeyboardShortcuts";
+import { HandoffFocus } from "@/components/tool/HandoffFocus";
 import { RestoreDraftKey } from "@/components/tool/RestoreDraftKey";
 import TrustBadge from "@/components/TrustBadge";
 import { ShareButton } from "@/components/ui/share-button";
@@ -70,6 +71,7 @@ export default function ToolShell({
         </div>
       ) : null}
       <div className={cn("p-4 sm:p-5", contentClassName)}>{children}</div>
+      <HandoffFocus />
     </section>
   );
 }
