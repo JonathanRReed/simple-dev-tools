@@ -4,12 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   diffWords,
   diffLines,
-  createTwoFilesPatch,
   type ChangeObject,
   type DiffWordsOptionsAbortable,
   type DiffLinesOptionsAbortable,
-  type CreatePatchOptionsAbortable,
 } from 'diff';
+import { buildExactPatch } from '@/lib/diff-patch';
 import {
   RotateCcw,
   Sparkles,
@@ -74,13 +73,6 @@ function buildLineOptions(
   ignoreWhitespace: boolean,
   ignoreCase: boolean
 ): DiffLinesOptionsAbortable & { ignoreCase: boolean } {
-  return { ignoreWhitespace, ignoreCase, timeout: 150, maxEditLength: 4000 };
-}
-
-function buildPatchOptions(
-  ignoreWhitespace: boolean,
-  ignoreCase: boolean
-): CreatePatchOptionsAbortable & { ignoreCase: boolean } {
   return { ignoreWhitespace, ignoreCase, timeout: 150, maxEditLength: 4000 };
 }
 
@@ -176,19 +168,13 @@ export default function DiffClient() {
   const canPatch = !bothEmpty && !tooLarge && !computationLimited && !inputPending;
   const buildPatch = useCallback((): string => {
     if (!canPatch) return '';
-    const patch = createTwoFilesPatch(
-        'original.txt',
-        'changed.txt',
-        debouncedOriginal,
-        debouncedChanged,
-        undefined,
-        undefined,
-        buildPatchOptions(ignoreWhitespace, ignoreCase)
-      );
+    // Always exact: the ignore toggles only change the view, and a patch that
+    // skipped a case or whitespace edit would not turn A into B.
+    const patch = buildExactPatch(debouncedOriginal, debouncedChanged);
     setPatchError(patch === undefined);
     if (patch === undefined) throw new Error('Patch generation exceeded its processing limit.');
     return patch;
-  }, [canPatch, debouncedOriginal, debouncedChanged, ignoreWhitespace, ignoreCase]);
+  }, [canPatch, debouncedOriginal, debouncedChanged]);
 
   const handleSample = () => {
     setOriginal(SAMPLE_A);

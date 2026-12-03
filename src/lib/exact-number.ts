@@ -67,7 +67,7 @@ export function findInexactJsonNumbers(text: string): string[] {
     if (c === '-' || (c >= '0' && c <= '9')) {
       const m = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y; m.lastIndex = i;
       const token = m.exec(text)?.[0];
-      if (token) { if (!isRepresentable(token)) found.push(token); i += token.length - 1; }
+      if (token) { if ((token.length > 15 || /[eE]/.test(token)) && !isRepresentable(token)) found.push(token); i += token.length - 1; }
     }
   }
   return found;
@@ -80,7 +80,7 @@ class Literal {
 const literalTag = { identify: (v: unknown) => v instanceof Literal, tag: 'tag:yaml.org,2002:float', default: true, test: /^\b$/, resolve: (s: string) => s, stringify: ({ value }: { value: unknown }) => (value as Literal).yaml };
 
 /** JSON spelling of a YAML numeric scalar, or null when JSON has none (.inf, .nan). */
-function yamlNumberToJson(source: string, value: number | bigint): string | null {
+export function yamlNumberToJson(source: string, value: number | bigint): string | null {
   if (JSON_NUMBER.test(source)) return source;
   if (typeof value === 'bigint') return String(value);
   if (!Number.isFinite(value)) return null;
@@ -186,4 +186,49 @@ export function exactValidationStatus(schema: unknown, data: unknown): { exact: 
   const tied = numbersIn(d.value).filter((n) => ties.has(n));
   if (tied.length) return { exact: false, reason: `data ${tied.join(', ')} equals a rounded schema value (${s.exactPaths.join(', ')})` };
   return { exact: true };
+}
+
+/** Decimal mantissa and exponent of a finite Number, from its shortest round-trip text. */
+function decimalParts(n: number): { mantissa: bigint; exponent: bigint } | null {
+  const key = decimalKey(String(n));
+  if (key === null) return null;
+  const at = key.indexOf('e');
+  if (at === -1) return { mantissa: 0n, exponent: 0n };
+  return { mantissa: BigInt(key.slice(0, at)), exponent: BigInt(key.slice(at + 1)) };
+}
+
+/**
+ * JSON Schema multipleOf on decimal values: true when data / divisor is an integer in
+ * exact decimal arithmetic. Numbers reaching this are exactly representable, so their
+ * shortest text is their literal value (0.3 against 0.1 passes, 0.35 does not).
+ */
+export function isExactMultiple(data: number, divisor: number): boolean {
+  if (!Number.isFinite(data) || !Number.isFinite(divisor) || !(divisor > 0)) return false;
+  if (data === 0) return true;
+  const a = decimalParts(data);
+  const b = decimalParts(divisor);
+  if (!a || !b || b.mantissa === 0n) return false;
+  const shift = a.exponent - b.exponent;
+  return shift >= 0n
+    ? (a.mantissa * 10n ** shift) % b.mantissa === 0n
+    : a.mantissa % (b.mantissa * 10n ** -shift) === 0n;
+}
+
+type KeywordAjv = {
+  removeKeyword(keyword: string): unknown;
+  addKeyword(definition: never): unknown;
+};
+
+/** Replace Ajv's binary floating-point multipleOf with the exact decimal check. */
+export function withExactMultipleOf<T extends KeywordAjv>(ajv: T): T {
+  ajv.removeKeyword('multipleOf');
+  const validate = function exactMultipleOf(divisor: number, data: number): boolean {
+    const ok = isExactMultiple(data, divisor);
+    (validate as unknown as { errors: unknown[] | null }).errors = ok
+      ? null
+      : [{ keyword: 'multipleOf', message: `must be multiple of ${divisor}`, params: { multipleOf: divisor } }];
+    return ok;
+  };
+  ajv.addKeyword({ keyword: 'multipleOf', type: 'number', schemaType: 'number', errors: true, validate } as never);
+  return ajv;
 }

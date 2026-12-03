@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { ResultPanel } from "@/components/ui/result-panel";
 import { HEX_TABLE } from "@/lib/base64";
 import { parseCssColor, type Rgba, clamp255, clamp01 } from "@/lib/color";
+import { contrastVerdict } from "@/lib/contrast";
 
 /* ------------------------------------------------------------------ *
  * Constants
@@ -409,18 +410,9 @@ export default function ColorClient() {
   // Contrast results.
   const contrast = useMemo(() => {
     if (!fg || !bg) return null;
-    const ratio = contrastRatio(fg, bg);
-    // Compare badges against the SAME rounded value the user sees, so a ratio
-    // displayed as e.g. "4.50:1" can't disagree with its PASS/FAIL badges.
-    const shown = Math.round(ratio * 100) / 100;
-    return {
-      ratio,
-      ratioStr: `${shown.toFixed(2)}:1`,
-      aaNormal: shown >= 4.5,
-      aaLarge: shown >= 3,
-      aaaNormal: shown >= 7,
-      aaaLarge: shown >= 4.5,
-    };
+    // Badges use the unrounded ratio. The displayed ratio gets extra digits
+    // near a threshold so it never reads as a pass the badge says failed.
+    return contrastVerdict(contrastRatio(fg, bg));
   }, [fg, bg]);
 
   // The <input type=color> can only hold #rrggbb, so feed it the parsed hex.

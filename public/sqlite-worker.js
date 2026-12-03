@@ -4,6 +4,8 @@ let database;
 const MAX_ROWS = 10000;
 const MAX_RESULTS = 20;
 const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE = -MAX_SAFE;
 
 function newDatabase() {
   database?.close();
@@ -19,18 +21,22 @@ self.onmessage = ({ data }) => {
     if (fresh) newDatabase();
     const before = database.exec('SELECT total_changes()')[0].values[0][0];
     const results = [];
-    let changed = 0, sawWrite = false, rows = 0, bytes = 0, statements = 0, truncated = false;
+    let changed = 0, sawWrite = false, rows = 0, bytes = 0, truncated = false, limit;
+    // Writes are bounded by the 5 second watchdog and the heap limit, so only
+    // result sets, rows and bytes are counted here.
     for (const statement of database.iterateStatements(sql)) {
       try {
-        if (++statements > 100 || results.length >= MAX_RESULTS) { truncated = true; break; }
+        if (results.length >= MAX_RESULTS) { truncated = true; limit = 'results'; break; }
         const columns = statement.getColumnNames();
         if (columns.length > 256) throw new Error('Result exceeds the 256-column limit.');
         if (columns.length) {
           const values = [];
           while (statement.step()) {
-            const row = statement.get();
+            // BigInt reads keep 64-bit integers exact; safe ones go back to numbers.
+            const row = statement.get(null, { useBigInt: true }).map(cell =>
+              typeof cell === 'bigint' && cell >= MIN_SAFE && cell <= MAX_SAFE ? Number(cell) : cell);
             bytes += row.reduce((size, cell) => size + (typeof cell === 'string' ? cell.length * 2 : cell instanceof Uint8Array ? cell.byteLength : 8), 0);
-            if (rows >= MAX_ROWS || bytes > MAX_BYTES) { truncated = true; break; }
+            if (rows >= MAX_ROWS || bytes > MAX_BYTES) { truncated = true; limit = rows >= MAX_ROWS ? 'rows' : 'bytes'; break; }
             values.push(row);
             rows++;
           }
@@ -45,7 +51,7 @@ self.onmessage = ({ data }) => {
     }
     changed = database.exec('SELECT total_changes()')[0].values[0][0] - before;
     sawWrite = sawWrite || changed > 0;
-    self.postMessage({ type: 'result', id, result: { results, changed, sawWrite, truncated } });
+    self.postMessage({ type: 'result', id, result: { results, changed, sawWrite, truncated, ...(limit ? { limit } : {}) } });
   } catch (error) {
     self.postMessage({ type: 'error', id, error: error instanceof Error ? error.message : String(error) });
   }

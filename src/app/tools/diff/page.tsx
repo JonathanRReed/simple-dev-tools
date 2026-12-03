@@ -28,7 +28,8 @@ export default function DiffPage() {
           </li>
           <li>
             Ignore whitespace and ignore case only affect the diff view and leave your original
-            text alone.
+            text alone. A copied or downloaded patch always turns the original into the changed
+            text exactly.
           </li>
           <li>
             Hit <kbd>⌘ ↵</kbd> or <kbd>Ctrl ↵</kbd>{" "}

@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useMemo, useState } from "react";
 import { readShareParams } from "@/lib/share";
+import { regexLiteral as toRegexLiteral } from "@/lib/regex-literal";
 import { useRegexEvaluation } from "@/hooks/use-regex-evaluation";
 import { RotateCcw } from "lucide-react";
 
@@ -116,11 +117,8 @@ function RegexLabInner() {
   const evaluation = useRegexEvaluation(pattern, flagsStr, text, replacement);
   const error = syntaxError ?? evaluation.error;
 
-  // Effective regex literal /pattern/flags (escape any unescaped forward slashes for display)
-  const regexLiteral = useMemo(
-    () => `/${pattern.replace(/\//g, "\\/")}/${flagsStr}`,
-    [pattern, flagsStr]
-  );
+  // Effective regex literal /pattern/flags, as the engine prints it, so Copy gives a literal that evaluates to the same regex
+  const regexLiteral = useMemo(() => toRegexLiteral(pattern, flagsStr), [pattern, flagsStr]);
 
   // Read old links, but create only fragment links: query strings reach the host.
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import cronstrue from "cronstrue";
+import { describeCron } from "@/lib/cron-text";
 import { ulid } from "ulid";
 import { CronExpressionParser } from "cron-parser";
 import { RefreshCw } from "lucide-react";
@@ -125,7 +125,11 @@ export default function IDsCronTool() {
     if (effectiveTab === "ids") {
       if (typeof params.uuid === "string") setUuid(params.uuid);
       if (typeof params.ulid === "string") setUlidValue(params.ulid);
-      if (params.kind === "uuid" || params.kind === "ulid") setBulkKind(params.kind);
+      if (params.kind === "uuid" || params.kind === "ulid") {
+        setBulkKind(params.kind);
+        // The shared batch was generated as this kind, so label it that way.
+        setBulkGenKind(params.kind);
+      }
       if (typeof params.count === "string") setBulkCount(params.count);
       if (typeof params.bulk === "string") setBulkOutput(params.bulk);
     }
@@ -182,7 +186,7 @@ export default function IDsCronTool() {
   // Cron tab state
   const cronDesc = useMemo(() => {
     try {
-      return { ok: true as const, text: cronstrue.toString(cron, { use24HourTimeFormat: true }) };
+      return { ok: true as const, text: describeCron(cron) };
     } catch (e) {
       // cronstrue throws a plain string (e.g. "Error: cron expression is empty"),
       // not an Error instance, so handle string throws and strip the prefix.
@@ -262,11 +266,11 @@ export default function IDsCronTool() {
     if (ulidValue.trim()) params.ulid = ulidValue.trim();
     if (bulkOutput.trim()) {
       params.bulk = bulkOutput;
-      params.kind = bulkKind;
+      params.kind = bulkGenKind;
       params.count = bulkCount;
     }
     return params;
-  }, [tab, cron, uuid, ulidValue, bulkOutput, bulkKind, bulkCount]);
+  }, [tab, cron, uuid, ulidValue, bulkOutput, bulkGenKind, bulkCount]);
 
   const shortcuts: ToolShortcut[] = useMemo(
     () =>

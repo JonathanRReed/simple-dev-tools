@@ -15,6 +15,7 @@ import { FileDrop } from "@/components/FileDrop";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useStoredState, useDebounced } from "@/hooks/use-stored-state";
 import { toHex } from "@/lib/base64";
+import { expectedDigest } from "@/lib/expected-digest";
 import { readHandoff } from "@/lib/handoff";
 
 type Mode = "text" | "file";
@@ -178,7 +179,7 @@ export default function HashClient() {
   };
 
   const verify = useMemo(() => {
-    const norm = expected.replace(/\s/g, "").toLowerCase();
+    const norm = expectedDigest(expected);
     const hasExpected = norm.length > 0;
     const matched =
       hasExpected &&
@@ -340,7 +341,7 @@ export default function HashClient() {
           <Field
             label="Expected digest"
             htmlFor="hash-expected"
-            hint="Spaces are ignored. Match is case-insensitive."
+            hint="Spaces are ignored. Match is case-insensitive. A sha256sum line works too."
             action={
               <>
                 {verify.hasExpected && hasAnyDigest && !pending ? (
