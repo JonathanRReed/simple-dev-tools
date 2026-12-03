@@ -64,3 +64,14 @@ test('Lab-family parsing refuses malformed input', () => {
     expect(parseLabFunction(bad)).toBeNull();
   }
 });
+
+test('an explicit none alpha is fully transparent, and an omitted alpha is opaque', () => {
+  expect(parseLabFunction('oklab(0 0 0 / none)')?.a).toBe(0);
+  expect(parseLabFunction('oklch(0.5 0.1 120 / none)')?.a).toBe(0);
+  expect(parseLabFunction('oklab(0 0 0)')?.a).toBe(1);
+  // Composited over white, a transparent black is white: 1:1, not the 21:1 of opaque black.
+  const c = parseLabFunction('oklab(0 0 0 / none)')!;
+  const over = (ch: number) => ch * c.a + 255 * (1 - c.a);
+  const ratio = (1 + 0.05) / (lum(over(c.r)) * 0.2126 + lum(over(c.g)) * 0.7152 + lum(over(c.b)) * 0.0722 + 0.05);
+  expect(ratio).toBeCloseTo(1, 5);
+});

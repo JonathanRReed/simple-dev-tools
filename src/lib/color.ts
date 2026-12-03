@@ -222,7 +222,8 @@ export function parseLabFunction(str: string): Rgba | null {
   if (!m) return null;
   const fn = m[1].toLowerCase();
   const alphaArg = m[5];
-  const alpha = alphaArg === undefined || alphaArg.toLowerCase() === "none" ? 1 : parseAlpha(alphaArg);
+  // An omitted alpha is opaque; an explicit `none` is a missing component, which is zero.
+  const alpha = alphaArg === undefined ? 1 : alphaArg.toLowerCase() === "none" ? 0 : parseAlpha(alphaArg);
   const ok = fn.startsWith("ok");
   const L = scalar(m[2], ok ? 1 : 100);
   if (L === null) return null;
