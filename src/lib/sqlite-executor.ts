@@ -1,5 +1,6 @@
 export type SqliteResultSet = { columns: string[]; values: unknown[][] };
-export type SqliteReply = { results: SqliteResultSet[]; changed: number; sawWrite: boolean; truncated: boolean };
+export type SqliteLimit = 'rows' | 'results' | 'bytes';
+export type SqliteReply = { results: SqliteResultSet[]; changed: number; sawWrite: boolean; truncated: boolean; limit?: SqliteLimit };
 export class SqliteWorkerFailure extends Error {
   constructor(message: string, public databaseLost = false) { super(message); }
 }
