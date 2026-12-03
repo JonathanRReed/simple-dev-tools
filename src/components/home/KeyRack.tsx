@@ -109,10 +109,13 @@ export default function KeyRack() {
         </div>
 
         {/* The line is held open even when empty, so a legend appearing
-            (recent tools after hydration, or a match) never pushes the keys. */}
+            (recent tools after hydration, or a match) never pushes the keys.
+            Both legends share one cell and only the active one is visible,
+            so the slot is always as wide as the wider one and never wraps
+            onto a new row when a key lights. */}
         <div className="flex min-h-5 flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-          {matching ? (
-            <span className="flex items-center gap-2">
+          <span className="grid">
+            <span className={cn('col-start-1 row-start-1 flex items-center gap-2', !matching && 'invisible')}>
               <span
                 aria-hidden="true"
                 className="flex size-4 items-center justify-center rounded-[4px] border border-primary bg-secondary"
@@ -121,9 +124,7 @@ export default function KeyRack() {
               </span>
               Matches what you pasted
             </span>
-          ) : null}
-          {hasRecent ? (
-            <span className="flex items-center gap-2">
+            <span className={cn('col-start-1 row-start-1 flex items-center gap-2', !hasRecent && 'invisible')}>
               <span className="led" aria-hidden="true" />
               Opened recently
               <button
@@ -134,7 +135,7 @@ export default function KeyRack() {
                 Clear
               </button>
             </span>
-          ) : null}
+          </span>
           <span className="hidden items-center gap-2 [@media(hover:hover)]:flex">
             <label htmlFor={switchId}>Key shortcuts</label>
             <Switch id={switchId} checked={shortcutsOn} onCheckedChange={setShortcutsOn} />

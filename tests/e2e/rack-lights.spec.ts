@@ -58,7 +58,7 @@ test('the rack lights the keys for what was pasted', async ({ page }) => {
   await expect.poll(() => litKeys(page)).toEqual(['Color & Contrast']);
   await page.getByRole('button', { name: 'Clear', exact: true }).first().click();
   await expect.poll(() => litKeys(page)).toEqual([]);
-  await expect(rack(page).getByText('Matches what you pasted', { exact: true })).toHaveCount(0);
+  await expect(rack(page).getByText('Matches what you pasted', { exact: true })).toBeHidden();
 });
 
 test('a lit key opens the tool with the text in the box now, and leaves nothing behind', async ({ page }) => {
