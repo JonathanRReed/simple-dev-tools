@@ -1,4 +1,5 @@
 import { base64ToBytes, fromBase64Url, tdFatal } from "@/lib/base64";
+import { parseChecksumLine } from "@/lib/expected-digest";
 import type { HandoffParams } from "@/lib/handoff";
 import { parseMoment } from "@/lib/timestamp";
 import { decodeUlidTimestamp } from "@/lib/ulid";
@@ -288,18 +289,15 @@ function detectDigest(value: string): Detection | null {
 }
 
 /**
- * One line of `sha256sum`, `shasum` or `md5sum` output: a digest, two spaces
- * (or a space and `*` for binary mode), then the file name. Only the digest
- * goes to the checker; the file name rides along as a hint. A name with a
- * space in it must end in an extension or contain a path, so a sentence that
- * happens to start with a digest is not read as a file name.
+ * One line of `sha256sum`, `shasum` or `md5sum` output (see parseChecksumLine).
+ * Only the digest goes to the checker; the file name rides along as a hint. On
+ * Home, a name with a space in it must end in an extension or contain a path,
+ * so a sentence that happens to start with a digest is not read as a file name.
  */
-const CHECKSUM_LINE = /^([0-9a-f]+)(?: {2}| \*)(\S.*)$/i;
-
 function detectChecksumLine(value: string): Detection | null {
-  const match = CHECKSUM_LINE.exec(value);
-  if (!match) return null;
-  const [, digest, file] = match;
+  const line = parseChecksumLine(value);
+  if (!line) return null;
+  const { digest, file } = line;
   const algorithm = HEX_DIGESTS[digest.length];
   if (!algorithm) return null;
   if (/\s/.test(file) && !/\.[A-Za-z0-9]{1,10}$/.test(file) && !file.includes("/")) return null;
