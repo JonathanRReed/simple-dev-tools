@@ -36,3 +36,26 @@ test('impossible calendar dates are refused like month 13', () => {
   expect(iso('2024-04-30T10:00:00Z')).toBe('2024-04-30T10:00:00.000Z');
   expect(iso('Mar 14 2024 00:00:00 GMT')).toBe('2024-03-14T00:00:00.000Z');
 });
+
+test('leading zeros do not count toward the digits that pick the unit', () => {
+  expect(parseMoment('0000000000000001')).toMatchObject({ ok: true, detected: 'seconds' });
+  expect(iso('0000000000000001')).toBe('1970-01-01T00:00:01.000Z');
+  expect(parseMoment('-0001700000000000000')).toMatchObject({ detected: 'microseconds' });
+});
+
+test('Home hands the unit it read to the converter, so a saved unit cannot misread it', async () => {
+  const { detect } = await import('../../src/lib/detect');
+  const handed = (input: string) => detect(input).matches.find((m) => m.kind === 'timestamp')?.params;
+  expect(handed('1700000000000000000')).toEqual({ v: '1700000000000000000', unit: 'nanoseconds' });
+  expect(handed('1700000000000000')).toEqual({ v: '1700000000000000', unit: 'microseconds' });
+  expect(handed('1700000000000')).toEqual({ v: '1700000000000', unit: 'milliseconds' });
+  expect(handed('1700000000')).toEqual({ v: '1700000000', unit: 'seconds' });
+  // A date string is only read in Auto.
+  expect(handed('2024-03-14T15:09:26Z')).toEqual({ v: '2024-03-14T15:09:26Z', unit: 'auto' });
+  // What the converter shows under the handed unit is what Home previewed.
+  const match = detect('1700000000000000000').matches[0];
+  const shown = parseMoment(match.params.v, match.params.unit as 'nanoseconds');
+  expect(shown.ok && shown.date.toISOString().replace('.000Z', 'Z')).toBe(match.detail ?? '');
+  // Sixteen characters with one significant digit is not a microsecond epoch.
+  expect(handed('0000000000000001')).toBeUndefined();
+});

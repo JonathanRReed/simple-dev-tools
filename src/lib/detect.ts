@@ -176,8 +176,11 @@ function detectUlid(value: string): Detection | null {
 
 /** 16-digit microsecond and 19-digit nanosecond epochs (traces, Postgres, time_ns). */
 function detectFineEpoch(value: string): Detection | null {
-  const unit = value.length === 16 ? "microseconds" : value.length === 19 ? "nanoseconds" : null;
-  if (!unit || !/^\d+$/.test(value)) return null;
+  if (!/^\d+$/.test(value)) return null;
+  // Leading zeros do not count, as in the converter.
+  const digits = value.replace(/^0+/, "").length;
+  const unit = digits === 16 ? "microseconds" : digits === 19 ? "nanoseconds" : null;
+  if (!unit) return null;
   const ms = Number(BigInt(value) / (unit === "microseconds" ? 1_000n : 1_000_000n));
   const date = new Date(ms);
   if (Number.isNaN(date.getTime())) return null;
@@ -186,8 +189,8 @@ function detectFineEpoch(value: string): Detection | null {
     what: `Unix time, in ${unit}`,
     detail: date.toISOString().replace(".000Z", "Z"),
     href: "/tools/timestamp/",
-    // The digits go through unchanged; the timestamp tool reads the unit itself.
-    params: { v: value },
+    // The unit goes with the digits, so a unit saved in the converter cannot misread them.
+    params: { v: value, unit },
   };
 }
 
@@ -219,13 +222,24 @@ function detectTimestamp(value: string): Detection | null {
     what,
     detail: parsed.date.toISOString().replace(".000Z", "Z"),
     href: "/tools/timestamp/",
-    params: { v: value },
+    // The unit Home read it in; a date string is only read in Auto.
+    params: { v: value, unit: parsed.detected === "string" ? "auto" : parsed.detected },
   };
 }
 
 function detectColor(value: string): Detection | null {
   const hex = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
   const fn = /^(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(\s*[-\d.%,/\sa-z]+\)$/i.test(value);
+  // A digit dropped or doubled from a hex color: the color tool says why it fails.
+  if (/^#(?:[0-9a-f]{5}|[0-9a-f]{7})$/i.test(value)) {
+    return {
+      kind: "color",
+      what: "Color",
+      detail: `${value.length - 1} hex digits, not a valid length`,
+      href: "/tools/color/",
+      params: { c: value },
+    };
+  }
   if (!hex && !fn) return null;
   return {
     kind: "color",

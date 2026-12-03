@@ -129,3 +129,13 @@ test('detect: multi-line SELECTs with table aliases stay SQL', () => {
   expect(top('select id from users u where u.id = 1').kind).toBe('sql');
   expect(kinds('select a color you like')).not.toContain('sql');
 });
+
+test('a hex color one digit off is still offered to the color tool, which says why it is not valid', async () => {
+  const { detect } = await import('../../src/lib/detect');
+  const color = detect('#e1bb6').matches.find((m) => m.kind === 'color');
+  expect(color).toMatchObject({ href: '/tools/color/', params: { c: '#e1bb6' }, detail: '5 hex digits, not a valid length' });
+  expect(color?.swatch).toBeUndefined();
+  expect(detect('#e1bb621').matches.find((m) => m.kind === 'color')?.detail).toBe('7 hex digits, not a valid length');
+  // Too short to be a near miss, and plain words, stay out.
+  expect(detect('#1').matches.map((m) => m.kind)).not.toContain('color');
+});

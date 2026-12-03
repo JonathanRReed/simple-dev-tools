@@ -48,11 +48,17 @@ export function parseMoment(raw: string, unit: TimestampUnit = 'auto'): ParseRes
     const code = value.charCodeAt(0);
     const startIdx = code === 43 || code === 45 ? 1 : 0;
     const dotIdx = value.indexOf('.');
-    const digits = dotIdx === -1 ? value.length - startIdx : dotIdx - startIdx;
-    // 16 digits is a modern microsecond epoch and 19 a nanosecond one.
+    const endIdx = dotIdx === -1 ? value.length : dotIdx;
+    const digits = endIdx - startIdx;
+    let leadingZeros = 0;
+    while (leadingZeros < digits && value.charCodeAt(startIdx + leadingZeros) === 48) leadingZeros++;
+    // 16 significant digits is a modern microsecond epoch and 19 a nanosecond one;
+    // leading zeros do not count, so 0000000000000001 stays one second. The
+    // 13 digit millisecond rule counts them, as it always has.
+    const significant = digits - leadingZeros;
     const detected: EpochUnit = unit !== 'auto' ? unit
-      : digits === 19 ? 'nanoseconds'
-        : digits === 16 ? 'microseconds'
+      : significant === 19 ? 'nanoseconds'
+        : significant === 16 ? 'microseconds'
           : digits === 13 || Math.abs(number) > 1e11 ? 'milliseconds' : 'seconds';
     const ms = epochToMs(value, detected);
     if (ms > MAX_MS || ms < -MAX_MS) return { ok: false };
