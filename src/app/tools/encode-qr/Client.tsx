@@ -23,9 +23,8 @@ import { ResultPanel } from "@/components/ui/result-panel";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 
-const QR_MIN = 128;
-const QR_MAX = 1024;
-const QR_DEFAULT = 256;
+import { QR_DEFAULT, QR_MAX, QR_MIN, clampQrSize, qrCapacityText, qrFit, qrSizeNote } from "@/lib/qr";
+import { describeBadPercent, describeUnencodable } from "@/lib/percent";
 
 const QR_MARGIN_MIN = 0;
 const QR_MARGIN_MAX = 8;
@@ -38,15 +37,6 @@ function clampQrMargin(raw: string): number {
   return Math.min(QR_MARGIN_MAX, Math.max(QR_MARGIN_MIN, n));
 }
 
-// Approximate max byte-mode capacities per ECC level (version 40 QR, binary
-// mode). Used as a friendly pre-emptive guard before the library throws.
-const QR_BYTE_CAPACITY: Record<"L" | "M" | "Q" | "H", number> = {
-  L: 2953,
-  M: 2331,
-  Q: 1663,
-  H: 1273,
-};
-
 /** Returns the trimmed text as a valid http(s) URL, or null. */
 function asHttpUrl(text: string): string | null {
   const trimmed = text.trim();
@@ -58,13 +48,6 @@ function asHttpUrl(text: string): string | null {
     /* not a URL */
   }
   return null;
-}
-
-/** Parse + clamp a QR size; falls back to the default on NaN. */
-function clampQrSize(raw: string): number {
-  const n = parseInt(raw, 10);
-  if (!Number.isFinite(n)) return QR_DEFAULT;
-  return Math.min(QR_MAX, Math.max(QR_MIN, n));
 }
 
 /** Copy text to the clipboard with a non-secure-context fallback. */
@@ -117,8 +100,8 @@ export default function EncodeQR() {
   const urlResult = useMemo(() => {
     try {
       return { value: urlMode === "encode" ? encodeURIComponent(urlInput) : decodeURIComponent(urlInput), error: "" };
-    } catch (error) {
-      return { value: "", error: error instanceof Error ? error.message : "Invalid URL encoding" };
+    } catch {
+      return { value: "", error: urlMode === "encode" ? describeUnencodable(urlInput) : describeBadPercent(urlInput) };
     }
   }, [urlInput, urlMode]);
   const urlOutput = urlResult.value;
@@ -201,12 +184,12 @@ export default function EncodeQR() {
   // resolve out of order and leave a stale preview.
   const qrGenRef = useRef(0);
 
-  // Capacity accounting: byte length vs. the approximate max for the ECC level.
+  // Capacity accounting: the encoder decides what fits, so digits-only text
+  // longer than the byte-mode limit is not refused.
   const qrBytes = useMemo(() => te.encode(qrText).length, [qrText]);
-  const qrCapacity = QR_BYTE_CAPACITY[qrEcc];
-  const qrOverBy = qrBytes - qrCapacity;
-  const qrOverCapacity = qrOverBy > 0;
-  const qrCapacityHint = `${qrBytes.toLocaleString()} of ${qrCapacity.toLocaleString()} bytes at level ${qrEcc}`;
+  const qrFitResult = useMemo(() => qrFit(qrText, qrBytes, qrEcc), [qrText, qrBytes, qrEcc]);
+  const qrOverCapacity = !qrFitResult.fits;
+  const qrCapacityHint = qrCapacityText(qrBytes, qrEcc, qrFitResult);
 
   // Open-URL convenience: a valid http(s) destination for the current text.
   const qrUrl = useMemo(() => asHttpUrl(qrText), [qrText]);
@@ -218,6 +201,13 @@ export default function EncodeQR() {
       setQrPngDataUrl("");
       setQrSvg("");
       setQrError("Enter some text or a URL to generate a QR code.");
+      return;
+    }
+    // The field already says why it does not fit.
+    if (qrOverCapacity) {
+      setQrPngDataUrl("");
+      setQrSvg("");
+      setQrError("");
       return;
     }
     const size = clampQrSize(qrSizeInput);
@@ -251,7 +241,7 @@ export default function EncodeQR() {
       setQrSvg("");
       setQrError(e?.message || "QR generation error");
     }
-  }, [qrText, qrSizeInput, qrEcc, qrFormat, qrMargin, qrKey]);
+  }, [qrText, qrSizeInput, qrEcc, qrFormat, qrMargin, qrKey, qrOverCapacity]);
 
   // Debounced auto-generation. Re-running on format change also clears the
   // previous (stale) preview, since only one of png/svg is ever set.
@@ -542,7 +532,7 @@ export default function EncodeQR() {
               </Field>
 
               <div className="grid grid-cols-2 gap-4">
-                <Field label="Size (px)" htmlFor="qr-size" hint={`${QR_MIN}–${QR_MAX}`}>
+                <Field label="Size (px)" htmlFor="qr-size" hint={qrSizeNote(qrSizeInput)}>
                   <Input
                     id="qr-size"
                     type="number"
