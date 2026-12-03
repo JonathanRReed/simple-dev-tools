@@ -1,3 +1,4 @@
+import { CronExpressionParser } from "cron-parser";
 import cronstrue from "cronstrue";
 
 const OPTIONS = { use24HourTimeFormat: true } as const;
@@ -15,6 +16,21 @@ function withFields(parts: string[], replace: Record<number, string>): string {
 }
 
 /**
+ * Whether one of the day fields lists every day (every-1 step, 1-31, 0-6). Cron then
+ * runs every day, since a day matching either field is enough.
+ */
+function aDayFieldCoversEveryDay(expr: string): boolean {
+  try {
+    const { dayOfMonth, dayOfWeek } = CronExpressionParser.parse(expr).fields;
+    const monthDays = new Set(dayOfMonth.values.filter((v) => typeof v === "number"));
+    const weekDays = new Set(dayOfWeek.values.filter((v) => typeof v === "number").map((v) => Number(v) % 7));
+    return monthDays.size === 31 || weekDays.size === 7;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * English description of a cron expression. When both day fields are restricted,
  * cron runs on days matching either one, so the description says "or" (cronstrue
  * says "and"), matching the run list.
@@ -27,6 +43,7 @@ export function describeCron(expr: string): string {
   const { dom, month, dow } = idx;
   if (UNRESTRICTED.has(parts[dom]) || UNRESTRICTED.has(parts[dow])) return text;
   try {
+    if (aDayFieldCoversEveryDay(expr)) return cronstrue.toString(withFields(parts, { [dom]: "*", [dow]: "*" }), OPTIONS);
     // Time + day-of-month + month/year, then the same without the day-of-month clause.
     const withoutDow = cronstrue.toString(withFields(parts, { [dow]: "*" }), OPTIONS);
     const neither = cronstrue.toString(withFields(parts, { [dom]: "*", [dow]: "*" }), OPTIONS);

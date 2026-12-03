@@ -26,3 +26,14 @@ test('a single restricted day field is described as before', () => {
   }
   expect(() => describeCron('')).toThrow();
 });
+
+test('a day field that covers every day makes the schedule every day, as the run list shows', () => {
+  expect(describeCron('0 9 13 * */1')).toBe('At 09:00');
+  expect(describeCron('0 9 */1 * FRI')).toBe('At 09:00');
+  expect(describeCron('0 9 13 * 0-6')).toBe('At 09:00');
+  expect(describeCron('0 9 1-31 JAN FRI')).toBe('At 09:00, only in January');
+  const it = CronExpressionParser.parse('0 9 13 * */1', { tz: 'UTC', currentDate: new Date('2026-01-01T00:00:00Z') });
+  expect(Array.from({ length: 3 }, () => it.next().toDate().getUTCDate())).toEqual([1, 2, 3]);
+  // Restricting both still reads as "or".
+  expect(describeCron('0 9 13 * 1-5')).toBe('At 09:00, on day 13 of the month, or Monday through Friday');
+});
