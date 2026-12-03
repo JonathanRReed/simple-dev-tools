@@ -136,3 +136,12 @@ test("without sessionStorage the handoff never falls back to a URL", async () =>
     (globalThis as { window?: unknown }).window = original;
   }
 });
+
+test('a lone UTF-16 surrogate survives a share link round trip', () => {
+  for (const text of ['a\ud800b', 'x\udc00', '\ud83d']) {
+    expect(decodeShareState(encodeShareState({ t: text }))).toEqual({ t: text });
+  }
+  // Long enough to be compressed, too.
+  const long = `${'y'.repeat(600)}\ud800`;
+  expect(decodeShareState(encodeShareState({ t: long }))).toEqual({ t: long });
+});

@@ -89,13 +89,18 @@ function decodeCompressed(payload: string): ShareParams | null {
   }
 }
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const hasLoneSurrogate = (value: string) => LONE_SURROGATE.test(value);
+
 /** Encode share params into the value for the `s` hash/query component. */
 export function encodeShareState(params: ShareParams): string {
   // Refuse what decodeCompressed would refuse, so no link is made that opens empty.
   const jsonLength = JSON.stringify(params).length;
   if (jsonLength > MAX_DECOMPRESSED_LENGTH) throw new ShareUrlTooLargeError(jsonLength);
   const raw = encodeRaw(params);
-  if (raw.length <= COMPRESS_THRESHOLD) return `0:${raw}`;
+  // URLSearchParams turns a lone UTF-16 surrogate into U+FFFD; JSON escapes it, so
+  // such text always takes the JSON codec.
+  if (raw.length <= COMPRESS_THRESHOLD && !Object.values(params).some(hasLoneSurrogate)) return `0:${raw}`;
   try {
     return encodeCompressed(params);
   } catch {
