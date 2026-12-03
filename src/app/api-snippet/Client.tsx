@@ -12,6 +12,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { shareRequest } from "@/lib/share-request";
+import { generateSnippets, type HeaderRow, type ParamRow } from "@/lib/api-snippet";
 import { readShareParams } from "@/lib/share";
 import { downloadFile } from "@/lib/download";
 import { useHotkey } from "@/hooks/use-hotkey";
@@ -26,30 +27,6 @@ const httpMethods = [
   "OPTIONS",
 ];
 
-type HeaderRow = { id: string; key: string; value: string };
-
-type ParamRow = { id: string; key: string; value: string };
-
-type SnippetSet = {
-  curl: string;
-  python: string;
-  js: string;
-};
-
-type GenerateResult =
-  | {
-      ok: true;
-      snippets: SnippetSet;
-      bodyOmitted: boolean;
-      droppedHeaderRows: number;
-    }
-  | { ok: false; error: string };
-
-/** Whether the HTTP method permits a request body. */
-function methodAllowsBody(method: string): boolean {
-  return method !== "GET" && method !== "HEAD";
-}
-
 let headerRowCounter = 0;
 function newHeaderRow(key = "", value = ""): HeaderRow {
   headerRowCounter += 1;
@@ -60,187 +37,6 @@ let paramRowCounter = 0;
 function newParamRow(key = "", value = ""): ParamRow {
   paramRowCounter += 1;
   return { id: `param-${paramRowCounter}`, key, value };
-}
-
-/**
- * Append non-blank, encoded query-param pairs to the URL. Pairs without a key
- * are skipped. Any "#fragment" is split off before appending so params land in
- * the query string (not the fragment) and is re-appended afterward. Values are
- * encoded but NOT trimmed, so intentional whitespace survives.
- */
-function buildEffectiveUrl(url: string, params: ParamRow[]): string {
-  const pairs: string[] = [];
-  for (const row of params) {
-    const key = row.key.trim();
-    if (!key) continue;
-    pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(row.value)}`);
-  }
-  if (!pairs.length) return url;
-
-  // Split off any fragment so new params go into the query string, never the
-  // fragment (which the server never sees).
-  const hashIndex = url.indexOf("#");
-  const base = hashIndex === -1 ? url : url.slice(0, hashIndex);
-  const fragment = hashIndex === -1 ? "" : url.slice(hashIndex);
-
-  // Strip a dangling "?"/"&" so we never emit "?&" or "&&".
-  const trimmedBase = base.replace(/[?&]$/, "");
-  const separator = trimmedBase.includes("?") ? "&" : "?";
-
-  return `${trimmedBase}${separator}${pairs.join("&")}${fragment}`;
-}
-
-/** Escape a single-quoted shell string: close, escaped literal quote, reopen. */
-function shellSingleQuote(value: string): string {
-  return `'${value.replace(/'/g, "'\\''")}'`;
-}
-
-/** Build the effective header map from custom rows + auth + body defaults. */
-function buildHeaderEntries(
-  headers: HeaderRow[],
-  authToken: string,
-  hasBody: boolean
-): { entries: Array<[string, string]>; droppedRows: number } {
-  const entries: Array<[string, string]> = [];
-  const seen = new Set<string>();
-  let droppedRows = 0;
-
-  for (const row of headers) {
-    const key = row.key.trim();
-    if (!key) {
-      // A blank/whitespace key with a real value is dropped; surface this.
-      if (row.value.trim()) droppedRows += 1;
-      continue;
-    }
-    const lower = key.toLowerCase();
-    if (seen.has(lower)) continue;
-    seen.add(lower);
-    entries.push([key, row.value]);
-  }
-
-  if (authToken.trim() && !seen.has("authorization")) {
-    seen.add("authorization");
-    entries.push(["Authorization", `Bearer ${authToken.trim()}`]);
-  }
-
-  if (hasBody && !seen.has("content-type")) {
-    seen.add("content-type");
-    entries.push(["Content-Type", "application/json"]);
-  }
-
-  return { entries, droppedRows };
-}
-
-function indentPython(obj: Record<string, string>): string {
-  const lines = Object.entries(obj).map(
-    ([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`
-  );
-  return lines.length ? `{\n${lines.join("\n")}\n}` : "{}";
-}
-
-function jsObjectLiteral(entries: Array<[string, string]>): string {
-  if (!entries.length) return "{}";
-  const lines = entries.map(
-    ([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)},`
-  );
-  return `{\n${lines.join("\n")}\n  }`;
-}
-
-function generateSnippets(
-  url: string,
-  method: string,
-  body: string,
-  headers: HeaderRow[],
-  authToken: string,
-  params: ParamRow[]
-): GenerateResult {
-  // Trim once so a pasted URL with surrounding whitespace doesn't leak into
-  // any of the three emitted snippets.
-  const cleanUrl = url.trim();
-
-  // Merge query params once so curl, python, and js all encode the same URL.
-  const effectiveUrl = buildEffectiveUrl(cleanUrl, params);
-
-  const trimmedBody = body.trim();
-  let hasBodyInput = false;
-
-  if (trimmedBody) {
-    try {
-      JSON.parse(trimmedBody);
-      hasBodyInput = true;
-    } catch {
-      return {
-        ok: false,
-        error: "Request body is not valid JSON. Fix the JSON to generate snippets.",
-      };
-    }
-  }
-
-  // GET/HEAD cannot carry a body, so gate inclusion by method for ALL targets
-  // (curl, python, js) so they emit the same request. A body typed for such a
-  // method is dropped, and the auto Content-Type header is suppressed with it.
-  const includeBody = hasBodyInput && methodAllowsBody(method);
-  const bodyOmitted = hasBodyInput && !includeBody;
-
-  // Preserve the original JSON bytes; parsing and re-stringifying rounds large numbers.
-  const canonicalJson = includeBody ? trimmedBody : "";
-
-  const { entries: headerEntries, droppedRows: droppedHeaderRows } =
-    buildHeaderEntries(headers, authToken, includeBody);
-  const headerObj: Record<string, string> = Object.fromEntries(headerEntries);
-
-  const methodLower = method.toLowerCase();
-
-  // ---- curl ----
-  const curlParts = [`curl -X ${method} ${shellSingleQuote(effectiveUrl)}`];
-  for (const [k, v] of headerEntries) {
-    curlParts.push(`  -H ${shellSingleQuote(`${k}: ${v}`)}`);
-  }
-  if (includeBody) {
-    curlParts.push(`  -d ${shellSingleQuote(canonicalJson)}`);
-  }
-  const curl = curlParts.join(" \\\n");
-
-  // ---- python ----
-  const pyLines = ["import requests", "", `url = ${JSON.stringify(effectiveUrl)}`];
-  pyLines.push(`headers = ${indentPython(headerObj)}`);
-  if (includeBody) {
-    // JSON.stringify produces a double-quoted string literal whose escaping is
-    // also valid Python, so this round-trips any content (incl. quotes/newlines)
-    // without the delimiter-collision a raw triple-quoted string can hit.
-    pyLines.push(`payload = ${JSON.stringify(canonicalJson)}`);
-    pyLines.push(
-      `response = requests.${methodLower}(url, data=payload.encode("utf-8"), headers=headers)`
-    );
-  } else {
-    pyLines.push(`response = requests.${methodLower}(url, headers=headers)`);
-  }
-  pyLines.push("print(response.text)");
-  const python = pyLines.join("\n");
-
-  // ---- js fetch ----
-  // fetch() throws if a body is supplied with GET/HEAD; the same method gate
-  // (includeBody) keeps all three targets consistent.
-  const jsLines = [`fetch(${JSON.stringify(effectiveUrl)}, {`, `  method: ${JSON.stringify(method)},`];
-  if (headerEntries.length) {
-    jsLines.push(`  headers: ${jsObjectLiteral(headerEntries)},`);
-  }
-  if (includeBody) {
-    jsLines.push(`  body: ${JSON.stringify(canonicalJson)},`);
-  } else if (bodyOmitted) {
-    jsLines.push(`  // body omitted: ${method} requests cannot carry a body`);
-  }
-  jsLines.push("})");
-  jsLines.push("  .then((res) => res.json())");
-  jsLines.push("  .then(console.log);");
-  const js = jsLines.join("\n");
-
-  return {
-    ok: true,
-    snippets: { curl, python, js },
-    bodyOmitted,
-    droppedHeaderRows,
-  };
 }
 
 const SAMPLE_HEADERS: HeaderRow[] = [
@@ -373,6 +169,7 @@ export default function ApiSnippetClient() {
   const snippets = result.ok ? result.snippets : null;
   const bodyOmitted = result.ok ? result.bodyOmitted : false;
   const droppedHeaderRows = result.ok ? result.droppedHeaderRows : 0;
+  const headerNotes = result.ok ? result.notes : [];
   const hasUrl = url.trim().length > 0;
 
   const handleSample = () => {
@@ -599,6 +396,11 @@ export default function ApiSnippetClient() {
                   : `${droppedHeaderRows} rows without a header name are ignored.`}
               </p>
             ) : null}
+            {headerNotes.map((note) => (
+              <p key={note} className="text-xs text-muted-foreground">
+                {note}
+              </p>
+            ))}
           </Field>
 
           <Field
@@ -622,7 +424,7 @@ export default function ApiSnippetClient() {
             hint={
               bodyOmitted
                 ? `Body omitted from all snippets: ${method} requests cannot carry a body.`
-                : "Optional for any method. Parsed as JSON and re-serialized into all snippets."
+                : "Optional for any method. Checked as JSON, then copied into every snippet byte for byte."
             }
             error={parseError ?? undefined}
           >
