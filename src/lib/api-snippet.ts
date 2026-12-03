@@ -153,7 +153,9 @@ export function generateSnippets(
 
   if (trimmedBody) {
     try {
-      JSON.parse(trimmedBody);
+      // Validate what is sent. trim() also strips spaces JSON does not allow,
+      // such as U+00A0, so it only decides whether the field is empty.
+      JSON.parse(body);
       hasBodyInput = true;
     } catch {
       return {
@@ -183,7 +185,8 @@ export function generateSnippets(
   // --globoff keeps [] and {} in the URL literal instead of a curl URL range.
   const curlParts = [`curl --globoff -X ${method} ${shellSingleQuote(effectiveUrl)}`];
   for (const [k, v] of headerEntries) {
-    curlParts.push(`  -H ${shellSingleQuote(`${k}: ${v}`)}`);
+    // curl drops a header written "Name:" with nothing after it; "Name;" sends it empty.
+    curlParts.push(`  -H ${shellSingleQuote(/^[ \t]*$/.test(v) ? `${k};` : `${k}: ${v}`)}`);
   }
   if (includeBody) {
     curlParts.push(`  -d ${shellSingleQuote(canonicalJson)}`);

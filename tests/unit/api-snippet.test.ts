@@ -56,3 +56,20 @@ test('duplicate header rows and unsendable values get a visible note', () => {
   expect(wide.notes).toEqual(["X-Name has characters outside Latin-1, and fetch and requests refuse to send those in a header. Percent-encode the value or keep it to plain ASCII."]);
   expect(gen('https://example.test/', 'GET', '', rows([['A', '1']])).notes).toEqual([]);
 });
+
+test('a body with non-breaking spaces around the JSON is invalid, since it is sent byte for byte', () => {
+  const nbsp = ' ';
+  const r = generateSnippets('https://api.example.com', 'POST', `${nbsp}{"a":1}${nbsp}`, [], '', []);
+  expect(r).toEqual({ ok: false, error: 'Request body is not valid JSON. Fix the JSON to generate snippets.' });
+  // Ordinary JSON whitespace around it is still fine, and a blank body is still empty.
+  expect(gen('https://api.example.com', 'POST', ' \n{"a":1}\n').snippets.curl).toContain(`-d ' \n{"a":1}\n'`);
+  expect(generateSnippets('https://api.example.com', 'POST', `${nbsp} `, [], '', []).ok).toBe(true);
+});
+
+test('a header with an empty value is sent empty by cURL too', () => {
+  const r = gen('https://api.example.com', 'GET', '', rows([['X-Empty', ''], ['X-Full', 'v']]));
+  expect(r.snippets.curl).toContain(`-H 'X-Empty;'`);
+  expect(r.snippets.curl).not.toContain('X-Empty:');
+  expect(r.snippets.curl).toContain(`-H 'X-Full: v'`);
+  expect(recordFetch(r.snippets.js).init.headers).toMatchObject({ 'X-Empty': '' });
+});
