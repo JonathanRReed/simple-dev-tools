@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import IdsCronClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "IDs & Scheduling",
   description:
     "Generate UUIDv4 and ULID IDs, pull timestamps out of ULIDs, and decode cron schedules.",
   alternates: {
     canonical: "/tools/ids-cron/",
   },
-};
+});
 
 export default function IdsCronPage() {
   return (

@@ -4,15 +4,16 @@ import PageHeader from "@/components/layout/PageHeader";
 import PageSection from "@/components/layout/PageSection";
 import ToolPage from "@/components/layout/ToolPage";
 import { siteConfig } from "@/lib/site";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Privacy",
   description:
     "How Simple Dev Tools handles your input, local storage, and network requests.",
   alternates: {
     canonical: "/privacy/",
   },
-};
+});
 
 export default function PrivacyPage() {
   return (

@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import SecurityTokensClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Security & Tokens",
   description:
     "Decode and verify HS256, RS256, and ES256 JWTs, sign tokens, hash text, and run HMACs with Web Crypto.",
   alternates: {
     canonical: "/studio/security/",
   },
-};
+});
 
 export default function SecurityTokensPage() {
   return (

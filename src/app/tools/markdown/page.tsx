@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import MarkdownClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Markdown Preview",
   description:
     "Write or paste Markdown for a live sanitized preview, then copy the HTML or save a standalone file.",
   alternates: {
     canonical: "/tools/markdown/",
   },
-};
+});
 
 export default function MarkdownPage() {
   return (

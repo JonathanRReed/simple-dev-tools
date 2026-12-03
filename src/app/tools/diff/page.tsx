@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import DiffClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Text Diff",
   description:
     "Compare two blocks of text side by side or inline with word or line highlights, right on your machine.",
   alternates: {
     canonical: "/tools/diff/",
   },
-};
+});
 
 export default function DiffPage() {
   return (

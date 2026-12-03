@@ -4,15 +4,16 @@ import PageHeader from "@/components/layout/PageHeader";
 import PageSection from "@/components/layout/PageSection";
 import ToolPage from "@/components/layout/ToolPage";
 import { siteConfig, toolPages } from "@/lib/site";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "About",
   description:
     "Simple Dev Tools is a set of browser developer tools built by Jonathan R. Reed at Hello.World Consulting.",
   alternates: {
     canonical: "/about/",
   },
-};
+});
 
 export default function AboutPage() {
   return (

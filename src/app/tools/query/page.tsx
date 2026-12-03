@@ -5,15 +5,16 @@ import ToolNotes from "@/components/tool/ToolNotes";
 import FamilyTools from "@/components/tool/FamilyTools";
 import ToolPageHeader from "@/components/tool/ToolPageHeader";
 import QueryClientOnly from "./ClientOnly";
+import { withSocial } from "@/lib/social";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Querystring Editor",
   description:
     "Break a query string, full URL, or form body into an editable table and copy the encoded result back.",
   alternates: {
     canonical: "/tools/query/",
   },
-};
+});
 
 export default function QueryPage() {
   return (
