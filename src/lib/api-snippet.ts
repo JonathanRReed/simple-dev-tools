@@ -90,7 +90,7 @@ function buildHeaderEntries(
     seen.add(lower);
     entries.push([key, row.value]);
     // fetch throws and requests' http.client refuses header values outside Latin-1.
-    if (/[^\u0000-\u00ff]/.test(row.value)) {
+    if (/[\u0100-\uffff]/.test(row.value)) {
       notes.push(`${key} has characters outside Latin-1, and fetch and requests refuse to send those in a header. Percent-encode the value or keep it to plain ASCII.`);
     }
   }
