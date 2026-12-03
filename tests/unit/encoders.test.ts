@@ -39,3 +39,12 @@ test('URL decode and encode errors are plain sentences', () => {
   expect(() => encodeURIComponent('a\uD800b')).toThrow();
   expect(describeUnencodable('a\uD800b')).toBe("Position 2 holds half of a character (a lone surrogate), which can't be percent-encoded.");
 });
+
+test('the note about fitting past the byte limit is true for capital letters as well as digits', () => {
+  const caps = 'A'.repeat(2500);
+  const fit = qrFit(caps, 2500, 'M');
+  expect(fit.fits).toBe(true);
+  expect(qrCapacityText(2500, 'M', fit)).toBe('2,500 bytes. It fits at level M because the encoder packs digits and capital letters tighter than ordinary text.');
+  const digits = '1'.repeat(2500);
+  expect(qrCapacityText(2500, 'M', qrFit(digits, 2500, 'M'))).toContain('packs digits and capital letters tighter');
+});

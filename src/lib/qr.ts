@@ -49,6 +49,6 @@ export function qrCapacityText(bytes: number, level: QrLevel, fit: { fits: boole
   const count = bytes.toLocaleString("en-US");
   const cap = QR_BYTE_CAPACITY[level].toLocaleString("en-US");
   if (!fit.fits) return `Too long for a QR code at level ${level}. This is ${count} bytes, and level ${level} holds ${cap} bytes of ordinary text. Digits-only text can go longer.`;
-  if (fit.version !== null) return `${count} bytes. It fits at level ${level} because the encoder packs digits tighter than ordinary text.`;
+  if (fit.version !== null) return `${count} bytes. It fits at level ${level} because the encoder packs digits and capital letters tighter than ordinary text.`;
   return `${count} of ${cap} bytes at level ${level}`;
 }
