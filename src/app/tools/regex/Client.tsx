@@ -468,7 +468,8 @@ function RegexLabInner() {
             scroll
           >
             {replaced.error ? (
-              <Alert variant="error">{replaced.error}</Alert>
+              // The pattern error is already announced above the tabs.
+              <Alert variant="error" announce={replaced.error !== error}>{replaced.error}</Alert>
             ) : replaced.value === "" ? (
               <p className="font-mono text-sm italic text-muted-foreground">(empty result)</p>
             ) : (
@@ -493,7 +494,7 @@ function RegexLabInner() {
             scroll
           >
             {split.error ? (
-              <Alert variant="error">{split.error}</Alert>
+              <Alert variant="error" announce={split.error !== error}>{split.error}</Alert>
             ) : !split.parts ? (
               <p className="font-mono text-sm text-muted-foreground">No result.</p>
             ) : (
