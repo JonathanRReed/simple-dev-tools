@@ -19,7 +19,7 @@ You open a tool, paste your stuff in, grab the result, and close the tab. None o
 - [Regex Lab](https://dev-tools.helloworldfirm.com/tools/regex/): Test JavaScript regular expressions with live matches, replacements, sample text, and shareable links.
 - [IDs & Scheduling](https://dev-tools.helloworldfirm.com/tools/ids-cron/): Generate UUIDs and ULIDs, pull timestamps out of ULIDs, and decode cron lines into plain English.
 - [Encoders & QR](https://dev-tools.helloworldfirm.com/tools/encode-qr/): Encode or decode Base64 and URLs, or generate PNG and SVG QR codes.
-- [Timestamp Converter](https://dev-tools.helloworldfirm.com/tools/timestamp/): Convert Unix timestamps in seconds or milliseconds, ISO 8601 dates, and time zones with relative time.
+- [Timestamp Converter](https://dev-tools.helloworldfirm.com/tools/timestamp/): Convert Unix timestamps in seconds, milliseconds, microseconds, or nanoseconds, ISO 8601 dates, and time zones with relative time.
 - [JSON Workbench](https://dev-tools.helloworldfirm.com/tools/json/): Format, minify, check, and convert JSON, YAML, and CSV, sort keys, and query values by path.
 - [Color & Contrast](https://dev-tools.helloworldfirm.com/tools/color/): Convert between HEX, RGB, HSL, and OKLCH, build tints and shades, and check WCAG contrast ratios.
 - [Text Diff](https://dev-tools.helloworldfirm.com/tools/diff/): Compare two blocks of text side by side or inline with word highlights and copy or export buttons.
