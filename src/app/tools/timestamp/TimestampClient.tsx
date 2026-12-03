@@ -147,8 +147,8 @@ const DETECTION_LABEL: Record<Detection, string> = {
 };
 
 export default function TimestampClient() {
-  const [input, setInput, clearInput] = useStoredState(STORAGE_KEY, "");
-  const [storedUnit, setUnit, clearUnit] = useStoredState("sdt:timestamp:unit", "auto");
+  const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "");
+  const [storedUnit, setUnit, clearUnit, loadUnit] = useStoredState("sdt:timestamp:unit", "auto");
   const unit: TimestampUnit = storedUnit === "seconds" || storedUnit === "milliseconds" ? storedUnit : "auto";
   // A monotonically-updated clock so relative time stays fresh while idle.
   const [now, setNow] = useState<number>(() => Date.now());
@@ -163,8 +163,8 @@ export default function TimestampClient() {
   useEffect(() => {
     const params = readShareParams();
     if (params) {
-      if (["auto", "seconds", "milliseconds"].includes(params.unit)) setUnit(params.unit);
-      if (typeof params.v === "string") setInput(params.v);
+      if (["auto", "seconds", "milliseconds"].includes(params.unit)) loadUnit(params.unit);
+      if (typeof params.v === "string") loadInput(params.v);
       if (
         typeof params.tz === "string" &&
         params.tz !== "" &&
@@ -177,7 +177,7 @@ export default function TimestampClient() {
     }
     const lz = resolvedZone();
     if (lz && lz !== "local" && zones.includes(lz)) setZone(lz);
-  }, [setInput, setUnit, zones]);
+  }, [loadInput, loadUnit, zones]);
 
   // The timezone list is ~420 entries from Intl.supportedValuesOf. Build the
   // <option> elements once: they are otherwise reconciled on every tick below.

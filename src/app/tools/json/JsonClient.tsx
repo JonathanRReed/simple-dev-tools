@@ -166,8 +166,8 @@ function serialize(value: unknown, format: Format): string {
 /* ------------------------------------------------------------------ */
 
 export default function JsonClient() {
-  const [source, setSource, clearSource] = useStoredState(STORAGE_KEY, "");
-  const [storedSourceFormat, setSourceFormat, clearSourceFormat] = useStoredState(SOURCE_FORMAT_KEY, "json");
+  const [source, setSource, clearSource, loadSource] = useStoredState(STORAGE_KEY, "");
+  const [storedSourceFormat, setSourceFormat, clearSourceFormat, loadSourceFormat] = useStoredState(SOURCE_FORMAT_KEY, "json");
   const [storedTargetFormat, setTargetFormat, clearTargetFormat] = useStoredState(TARGET_FORMAT_KEY, "yaml");
   const sourceFormat: Format = isFormat(storedSourceFormat) ? storedSourceFormat : "json";
   const targetFormat: Format = isFormat(storedTargetFormat) ? storedTargetFormat : "yaml";
@@ -177,15 +177,15 @@ export default function JsonClient() {
   useEffect(() => {
     const params = readShareParams();
     if (!params) return;
-    if (typeof params.src === "string") setSource(params.src);
+    if (typeof params.src === "string") loadSource(params.src);
     if (typeof params.sf === "string" && isFormat(params.sf)) {
-      setSourceFormat(params.sf);
+      loadSourceFormat(params.sf);
     }
     if (typeof params.tf === "string" && isFormat(params.tf)) {
       setTargetFormat(params.tf);
     }
     if (typeof params.q === "string") setQuery(params.q);
-  }, [setSource, setSourceFormat, setTargetFormat]);
+  }, [loadSource, loadSourceFormat, setTargetFormat]);
 
   // Parsing, converting and measuring all run off a debounced copy. Each of
   // them walks the whole document, and they previously ran synchronously on

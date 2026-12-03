@@ -155,7 +155,7 @@ function refreshDisplay(row: Row, showDecoded: boolean, spacePlus: boolean): Row
 }
 
 export default function QueryClient() {
-  const [input, setInput, clearInput] = useStoredState(STORAGE_KEY, "");
+  const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "");
   const [rows, setRows] = useState<Row[]>([]);
   const [baseUrl, setBaseUrl] = useState("");
   const [mode, setMode] = useState<OutputMode>("query");
@@ -170,7 +170,7 @@ export default function QueryClient() {
   useEffect(() => {
     const params = readShareParams();
     if (!params) return;
-    if (typeof params.q === "string") setInput(params.q);
+    if (typeof params.q === "string") loadInput(params.q);
     if (
       typeof params.mode === "string" &&
       MODES.some((m) => m.id === params.mode)

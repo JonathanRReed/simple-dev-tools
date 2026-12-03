@@ -6,6 +6,7 @@ import { RotateCcw, Sparkles } from "lucide-react";
 import type { ToolShortcut } from "@/components/KeyboardShortcuts";
 import ToolShell from "@/components/tool/ToolShell";
 import { useHotkey } from "@/hooks/use-hotkey";
+import { useDisplacedDraft } from "@/hooks/displaced-draft";
 import { readShareParams } from "@/lib/share";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -344,6 +345,10 @@ export default function ColorClient() {
   const [fgText, setFgText] = useState(DEFAULT_COLOR);
   const [bgText, setBgText] = useState(DEFAULT_BG);
   const hydratedRef = useRef(false);
+  const { load: loadColor, drop: dropColorDraft } = useDisplacedDraft(STORAGE_KEY, DEFAULT_COLOR, (value) => {
+    setText(value);
+    setFgText(value);
+  });
 
   // Hydrate share params first, then fall back to the last-used color from
   // localStorage. Both happen after mount so the first client render matches
@@ -352,6 +357,7 @@ export default function ColorClient() {
     const params = readShareParams();
     if (params && typeof params.c === "string" && params.c.trim()) {
       const color = params.c;
+      loadColor(color);
       setText(color);
       setFgText(typeof params.fg === "string" ? params.fg : color);
       setBgText(typeof params.bg === "string" ? params.bg : DEFAULT_BG);
@@ -364,7 +370,7 @@ export default function ColorClient() {
       setFgText(stored);
     }
     hydratedRef.current = true;
-  }, []);
+  }, [loadColor]);
 
   // Parse the primary color. parseCssColor mutates the DOM (getComputedStyle),
   // so it runs in a layout effect — never during render. useLayoutEffect keeps
@@ -430,6 +436,7 @@ export default function ColorClient() {
 
   const reset = () => {
     clearStoredColor();
+    dropColorDraft();
     setText(DEFAULT_COLOR);
     setFgText(DEFAULT_COLOR);
     setBgText(DEFAULT_BG);

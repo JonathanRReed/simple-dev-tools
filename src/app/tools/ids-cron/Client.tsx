@@ -92,7 +92,7 @@ function localTimeZone(): string {
 
 export default function IDsCronTool() {
   const [tab, setTab] = useStoredState(LS_TAB, "ids");
-  const [cron, setCron] = useStoredState(LS_EXPR, DEFAULT_CRON);
+  const [cron, setCron, , loadCron] = useStoredState(LS_EXPR, DEFAULT_CRON);
 
   // IDs tab state
   const [uuid, setUuid] = useState<string>("");
@@ -119,7 +119,7 @@ export default function IDsCronTool() {
     const params = readShareParams();
     if (!params) return;
     if (params.tab === "ids" || params.tab === "cron") setTab(params.tab);
-    if (typeof params.cron === "string") setCron(params.cron);
+    if (typeof params.cron === "string") loadCron(params.cron);
     const effectiveTab =
       params.tab === "ids" || params.tab === "cron" ? params.tab : (tab as "ids" | "cron");
     if (effectiveTab === "ids") {
@@ -130,7 +130,7 @@ export default function IDsCronTool() {
       if (typeof params.bulk === "string") setBulkOutput(params.bulk);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setTab, setCron]);
+  }, [setTab, loadCron]);
 
   const uuidInfo = useMemo(() => {
     const value = uuid.trim();
