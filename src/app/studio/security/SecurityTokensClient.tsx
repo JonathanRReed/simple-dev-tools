@@ -10,6 +10,7 @@ import {
   te,
   toHex,
 } from "@/lib/base64";
+import { claimTimeStatus, decodeJwtPart, serializeJwtJson, stripBearer } from "@/lib/jwt";
 import ToolShell from "@/components/tool/ToolShell";
 import { readHandoff } from "@/lib/handoff";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,9 +19,6 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { ResultPanel } from "@/components/ui/result-panel";
-
-// --- Helpers: encoding/decoding ---
-const td = new TextDecoder();
 
 // --- PEM/JWK helpers for RS/ES ---
 function stripPem(pem: string): string {
@@ -232,10 +230,10 @@ async function signJWT(
   alg: JwtSignAlg,
   keyText: string,
   header: Record<string, unknown>,
-  payload: Record<string, unknown>
+  payloadJson: string
 ) {
   const headerB64 = bytesToBase64url(te.encode(JSON.stringify(header)));
-  const payloadB64 = bytesToBase64url(te.encode(JSON.stringify(payload)));
+  const payloadB64 = bytesToBase64url(te.encode(payloadJson));
   const data = `${headerB64}.${payloadB64}`;
   let sigB64: string;
   let size: number;
@@ -260,15 +258,7 @@ async function signJWT(
 }
 
 // --- JWT helpers ---
-function decodePart(part: string) {
-  try {
-    const bytes = base64urlToBytes(part);
-    const json = td.decode(bytes);
-    return { ok: true as const, value: JSON.parse(json) };
-  } catch (e: any) {
-    return { ok: false as const, error: e?.message || "Invalid base64url/JSON" };
-  }
-}
+const decodePart = decodeJwtPart;
 
 // Pure: format a unix-seconds timestamp as a relative delta vs now, e.g.
 // "expired 3h ago" / "in 12m". Granularity steps through s/m/h/d. No deps.
@@ -337,15 +327,17 @@ export default function SecurityTokensClient() {
 
   // Auto-decode header/payload live as the token changes.
   const decoded = useMemo(() => {
-    const trimmed = jwt.trim();
+    const trimmed = stripBearer(jwt);
     if (!trimmed) {
-      return { header: null as any, payload: null as any, error: null as string | null };
+      return { header: null as any, payload: null as any, headerText: "", payloadText: "", error: null as string | null };
     }
     const parts = trimmed.split(".");
     if (parts.length !== 3) {
       return {
         header: null as any,
         payload: null as any,
+        headerText: "",
+        payloadText: "",
         error: "JWT must have 3 parts (header.payload.signature)",
       };
     }
@@ -355,14 +347,18 @@ export default function SecurityTokensClient() {
     if (!hd.ok) error = `Header error: ${hd.error}`;
     if (!pd.ok) error = error ? `${error}; Payload error: ${pd.error}` : `Payload error: ${pd.error}`;
     return {
-      header: hd.ok ? hd.value : null,
-      payload: pd.ok ? pd.value : null,
+      header: hd.ok ? (hd.value as any) : null,
+      payload: pd.ok ? (pd.value as any) : null,
+      headerText: hd.ok ? hd.text : "",
+      payloadText: pd.ok ? pd.text : "",
       error,
     };
   }, [jwt]);
 
   const header = decoded.header;
   const payload = decoded.payload;
+  const headerText = decoded.headerText;
+  const payloadText = decoded.payloadText;
   const jwtError = decoded.error;
 
   // Monotonic generation counter: bumped whenever inputs change, so an async
@@ -385,7 +381,7 @@ export default function SecurityTokensClient() {
     setVerifyState({ checked: false });
     setVerifying(true);
     try {
-      const token = jwt.trim();
+      const token = stripBearer(jwt);
       const parts = token.split(".");
       if (parts.length !== 3) {
         apply({ checked: true, ok: false, note: "Malformed JWT" });
@@ -396,7 +392,7 @@ export default function SecurityTokensClient() {
         apply({ checked: true, ok: false, note: "Invalid header" });
         return;
       }
-      const alg = (hd.value?.alg as string) || "";
+      const alg = ((hd.value as { alg?: unknown } | null)?.alg as string) || "";
       if (alg === "HS256") {
         // Web Crypto rejects a zero-length HMAC key; surface a friendly hint
         // instead of the raw "Zero-length key is not supported" error and keep
@@ -677,7 +673,14 @@ export default function SecurityTokensClient() {
     }
 
     const header = { ...signHeaderObj, alg: signAlg };
-    const payload = signPayloadObj;
+    let payloadJson: string;
+    try {
+      // Sign the payload with every number as written, not a rounded copy.
+      payloadJson = serializeJwtJson(signPayload);
+    } catch (e: any) {
+      setSignError(e?.message || "Payload JSON is invalid.");
+      return;
+    }
 
     if (signAlg === "HS256" && signKey.length === 0) {
       setSignError("A secret is required for HS256.");
@@ -686,7 +689,7 @@ export default function SecurityTokensClient() {
 
     setSigning(true);
     try {
-      const res = await signJWT(signAlg, signKey, header, payload);
+      const res = await signJWT(signAlg, signKey, header, payloadJson);
       setSignResult(res.jwt);
       setSignMeta({ signatureSize: res.signatureSize });
     } catch (e: any) {
@@ -824,20 +827,20 @@ export default function SecurityTokensClient() {
               <div className="flex flex-col gap-4">
                 <ResultPanel
                   title="Header"
-                  copyValue={() => (header ? JSON.stringify(header, null, 2) : "")}
+                  copyValue={() => (header ? headerText : "")}
                   mono
                   bodyClassName="min-h-[120px]"
                 >
-                  {header ? JSON.stringify(header, null, 2) : "(awaiting valid token)"}
+                  {header ? headerText : "(awaiting valid token)"}
                 </ResultPanel>
 
                 <ResultPanel
                   title="Payload"
-                  copyValue={() => (payload ? JSON.stringify(payload, null, 2) : "")}
+                  copyValue={() => (payload ? payloadText : "")}
                   mono
                   bodyClassName="min-h-[160px]"
                 >
-                  {payload ? JSON.stringify(payload, null, 2) : "(awaiting valid token)"}
+                  {payload ? payloadText : "(awaiting valid token)"}
                 </ResultPanel>
 
                 {payload ? (
@@ -845,23 +848,17 @@ export default function SecurityTokensClient() {
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="ui-label">Claims</span>
                       {(() => {
-                        // Derive status purely from the already-decoded claims.
-                        const nowSec = currentEpochSeconds;
-                        const expired =
-                          nowSec !== null && typeof payload.exp === "number" && nowSec > payload.exp;
-                        const notYet =
-                          nowSec !== null && typeof payload.nbf === "number" && nowSec < payload.nbf;
                         // Time-only status: derived solely from exp/nbf, NOT
                         // signature verification. Use a neutral color/label so a
                         // forged/unsigned token can't read as "good" — green is
-                        // reserved for a verified signature.
-                        const { label, cls } = expired
-                          ? { label: "Expired", cls: "text-destructive" }
-                          : notYet
-                            ? { label: "Not yet valid", cls: "text-hue-data" }
-                            : nowSec === null
-                              ? { label: "Time check pending", cls: "text-muted-foreground" }
-                              : { label: "Within validity window", cls: "text-muted-foreground" };
+                        // reserved for a verified signature. An exp or nbf that
+                        // is present but not a number is invalid.
+                        const { label, tone } = claimTimeStatus(
+                          payload && typeof payload === "object" ? payload : {},
+                          currentEpochSeconds
+                        );
+                        const cls =
+                          tone === "bad" ? "text-destructive" : tone === "warn" ? "text-hue-data" : "text-muted-foreground";
                         return (
                           <span
                             className={`rounded-sm border border-border px-1.5 py-0.5 text-xs font-semibold ${cls}`}
@@ -881,6 +878,10 @@ export default function SecurityTokensClient() {
                               {relTime(payload.exp, currentEpochSeconds)}
                             </span>
                           ) : null}
+                        </li>
+                      ) : payload.exp !== undefined ? (
+                        <li className="text-destructive">
+                          exp: {JSON.stringify(payload.exp)} (not a number of seconds)
                         </li>
                       ) : null}
                       {typeof payload.iat === "number" ? (
@@ -904,6 +905,10 @@ export default function SecurityTokensClient() {
                           {currentEpochSeconds !== null && currentEpochSeconds < payload.nbf ? (
                             <span className="ml-2 text-rp-gold">(not yet valid)</span>
                           ) : null}
+                        </li>
+                      ) : payload.nbf !== undefined ? (
+                        <li className="text-destructive">
+                          nbf: {JSON.stringify(payload.nbf)} (not a number of seconds)
                         </li>
                       ) : null}
                     </ul>
