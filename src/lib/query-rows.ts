@@ -33,9 +33,39 @@ export function tryDecode(raw: string, spacePlus: boolean): { ok: true; value: s
   }
 }
 
+/** UTF-8 sequence length announced by a lead byte, or 0 for a byte that cannot start one. */
+function sequenceLength(lead: number): number {
+  if (lead < 0x80) return 1;
+  if (lead >= 0xc2 && lead < 0xe0) return 2;
+  if (lead >= 0xe0 && lead < 0xf0) return 3;
+  if (lead >= 0xf0 && lead < 0xf5) return 4;
+  return 0;
+}
+
+/** Decode a run of %XX escapes one UTF-8 character at a time; a byte that is not part of one stays as typed. */
+function decodeRunLeniently(run: string): string {
+  const escapes = run.match(/%[0-9A-Fa-f]{2}/g) ?? [];
+  let out = "";
+  for (let i = 0; i < escapes.length; ) {
+    const length = sequenceLength(Number.parseInt(escapes[i].slice(1), 16));
+    if (length > 0 && i + length <= escapes.length) {
+      try {
+        out += decodeURIComponent(escapes.slice(i, i + length).join(""));
+        i += length;
+        continue;
+      } catch {
+        /* not valid UTF-8: keep the lead byte as typed */
+      }
+    }
+    out += escapes[i];
+    i += 1;
+  }
+  return out;
+}
+
 /**
  * Decode a query/form cell: '+' is a space, then each run of %XX escapes is decoded.
- * A run that is not valid UTF-8, or a % without two hex digits, stays as typed, so one
+ * A byte that is not valid UTF-8, or a % without two hex digits, stays as typed, so one
  * bad escape does not change the rest of the cell. `malformed` says whether that happened.
  */
 export function decodeForm(value: string): { text: string; malformed: boolean } {
@@ -43,13 +73,7 @@ export function decodeForm(value: string): { text: string; malformed: boolean } 
   try {
     return { text: decodeURIComponent(spaced), malformed: false };
   } catch {
-    const text = spaced.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
-      try {
-        return decodeURIComponent(run);
-      } catch {
-        return run;
-      }
-    });
+    const text = spaced.replace(/(?:%[0-9A-Fa-f]{2})+/g, decodeRunLeniently);
     return { text, malformed: true };
   }
 }

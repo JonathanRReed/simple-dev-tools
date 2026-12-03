@@ -42,3 +42,14 @@ test('Full URL mode keeps mailto: and other schemes without an origin', () => {
   expect(roundTrip('mailto:a@example.test?subject=test', 'url').out).toBe('mailto:a@example.test?subject=test');
   expect(roundTrip('https://tools.example.com/search?q=1#frag', 'url').out).toBe('https://tools.example.com/search?q=1');
 });
+
+test('one bad byte stays as typed while the valid escapes after it still decode', () => {
+  const { rows, out } = roundTrip('?x=%FF%41+Z');
+  expect(rows[0].value).toBe('%FFA Z');
+  expect(rows[0].valueRaw).toBe('%FF%41+Z');
+  // The raw cell is what goes to the output.
+  expect(out).toBe('x=%FF%41+Z');
+  // A valid multi-byte character next to a bad byte still decodes.
+  expect(roundTrip('?y=%E9%9B%AA%FF').rows[0].value).toBe('雪%FF');
+  expect(roundTrip('?z=%E0%A4%A').rows[0].value).toBe('%E0%A4%A');
+});
