@@ -10,7 +10,7 @@ import {
   te,
   toHex,
 } from "@/lib/base64";
-import { claimTimeStatus, decodeJwtPart, serializeJwtJson, stripBearer } from "@/lib/jwt";
+import { claimTimeStatus, decodeJwtPart, serializeJwtJson, setJwtJsonMember, stripBearer } from "@/lib/jwt";
 import ToolShell from "@/components/tool/ToolShell";
 import { readHandoff } from "@/lib/handoff";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -229,10 +229,10 @@ async function signHS256(secret: string, data: string) {
 async function signJWT(
   alg: JwtSignAlg,
   keyText: string,
-  header: Record<string, unknown>,
+  headerJson: string,
   payloadJson: string
 ) {
-  const headerB64 = bytesToBase64url(te.encode(JSON.stringify(header)));
+  const headerB64 = bytesToBase64url(te.encode(headerJson));
   const payloadB64 = bytesToBase64url(te.encode(payloadJson));
   const data = `${headerB64}.${payloadB64}`;
   let sigB64: string;
@@ -605,9 +605,8 @@ export default function SecurityTokensClient() {
     setSignAlg(alg);
     try {
       const parsed = JSON.parse(signHeader);
-      if (isPlainObject(parsed)) {
-        setSignHeader(JSON.stringify({ ...parsed, alg }, null, 2));
-      }
+      // Rewritten with every other number kept as written.
+      if (isPlainObject(parsed)) setSignHeader(setJwtJsonMember(signHeader, "alg", alg));
     } catch {}
   }
 
@@ -642,14 +641,19 @@ export default function SecurityTokensClient() {
   }
 
   function setSignClaim(key: "iat" | "exp", offset: number) {
+    let parsed: unknown;
     try {
-      const parsed = JSON.parse(signPayload);
-      if (isPlainObject(parsed)) {
-        const next = { ...parsed, [key]: getNowSeconds() + offset };
-        setSignPayload(JSON.stringify(next, null, 2));
-        return;
-      }
+      parsed = JSON.parse(signPayload);
     } catch {}
+    if (isPlainObject(parsed)) {
+      try {
+        // Every other claim keeps its number as written (a 64-bit id stays exact).
+        setSignPayload(setJwtJsonMember(signPayload, key, getNowSeconds() + offset));
+      } catch (e: any) {
+        setSignError(e?.message || `Could not set ${key}.`);
+      }
+      return;
+    }
     setSignError(`Could not set ${key}: payload must be a valid JSON object.`);
   }
 
@@ -672,10 +676,16 @@ export default function SecurityTokensClient() {
       return;
     }
 
-    const header = { ...signHeaderObj, alg: signAlg };
+    let headerJson: string;
     let payloadJson: string;
     try {
-      // Sign the payload with every number as written, not a rounded copy.
+      // Sign the header and payload with every number as written, not a rounded copy.
+      headerJson = serializeJwtJson(signHeader, { alg: signAlg });
+    } catch (e: any) {
+      setSignError(e?.message || "Header JSON is invalid.");
+      return;
+    }
+    try {
       payloadJson = serializeJwtJson(signPayload);
     } catch (e: any) {
       setSignError(e?.message || "Payload JSON is invalid.");
@@ -689,7 +699,7 @@ export default function SecurityTokensClient() {
 
     setSigning(true);
     try {
-      const res = await signJWT(signAlg, signKey, header, payloadJson);
+      const res = await signJWT(signAlg, signKey, headerJson, payloadJson);
       setSignResult(res.jwt);
       setSignMeta({ signatureSize: res.signatureSize });
     } catch (e: any) {

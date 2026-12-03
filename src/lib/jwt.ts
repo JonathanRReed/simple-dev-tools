@@ -1,5 +1,5 @@
 import { base64urlToBytes } from "./base64";
-import { findInexactJsonNumbers, formatJsonExact, parseJsonExact, supportsExactJson } from "./exact-number";
+import { findInexactJsonNumbers, formatJsonExact, parseJsonExact } from "./exact-number";
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
@@ -13,6 +13,9 @@ export type DecodedJwtPart =
   | { ok: false; error: string };
 
 const BASE64URL_CHAR = /[A-Za-z0-9_\-=]/;
+
+/** Whether this browser can write a number exactly as written (JSON.rawJSON). */
+const canWriteExactJson = () => typeof (JSON as { rawJSON?: unknown }).rawJSON === "function";
 
 /**
  * Decode one JWT segment. The bytes must be valid UTF-8 JSON. `text` is the JSON
@@ -43,25 +46,45 @@ export function decodeJwtPart(part: string): DecodedJwtPart {
     return { ok: false, error: `It decodes to text that isn't JSON (${e instanceof Error ? e.message : String(e)}).` };
   }
   let text = JSON.stringify(value, null, 2);
-  if (supportsExactJson) {
+  if (canWriteExactJson()) {
     try {
       text = formatJsonExact(json);
     } catch {
       /* keep the plain rendering */
     }
+  } else if (findInexactJsonNumbers(json).length > 0) {
+    // Re-printing would round a number, so show the JSON as it arrived.
+    text = json;
   }
   return { ok: true, value, text };
 }
 
-/**
- * Compact JSON for signing, with every number kept as written. Refuses a number it
- * would have to round when this browser cannot write exact numbers.
- */
-export function serializeJwtJson(text: string): string {
+/** Parse JSON to write back out, keeping every number exact or refusing to round one. */
+function parseKeepingNumbers(text: string): unknown {
   const inexact = findInexactJsonNumbers(text);
-  if (inexact.length === 0) return JSON.stringify(JSON.parse(text));
-  if (supportsExactJson) return JSON.stringify(parseJsonExact(text));
+  if (inexact.length === 0) return JSON.parse(text);
+  if (canWriteExactJson()) return parseJsonExact(text);
   throw new Error(`The JSON has a number JavaScript can't hold exactly: ${inexact[0]}. This browser would round it when signing, so quote it as a string.`);
+}
+
+function withMembers(value: unknown, members: Record<string, unknown>): Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("It must be a JSON object.");
+  return { ...(value as Record<string, unknown>), ...members };
+}
+
+/**
+ * Compact JSON for signing, with every number kept as written, and `members` set on
+ * top (the header's alg). Refuses a number it would have to round when this browser
+ * cannot write exact numbers.
+ */
+export function serializeJwtJson(text: string, members?: Record<string, unknown>): string {
+  const value = parseKeepingNumbers(text);
+  return JSON.stringify(members ? withMembers(value, members) : value);
+}
+
+/** The JSON object with `key` set to `value`, pretty-printed, every other number kept as written. */
+export function setJwtJsonMember(text: string, key: string, value: unknown): string {
+  return JSON.stringify(withMembers(parseKeepingNumbers(text), { [key]: value }), null, 2);
 }
 
 const isNumericDate = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

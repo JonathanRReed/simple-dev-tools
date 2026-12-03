@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
-import { claimTimeStatus, decodeJwtPart, serializeJwtJson, stripBearer } from '../../src/lib/jwt';
+import { claimTimeStatus, decodeJwtPart, serializeJwtJson, setJwtJsonMember, stripBearer } from '../../src/lib/jwt';
 
 const b64url = (text: string) => Buffer.from(text, 'utf8').toString('base64url');
 
@@ -46,4 +46,35 @@ test('exp or nbf that is present but not a number is invalid', () => {
   expect(claimTimeStatus({ exp: 1_600_000_000 }, 1_700_000_000).label).toBe('Expired');
   expect(claimTimeStatus({ nbf: 1_800_000_000 }, 1_700_000_000).label).toBe('Not yet valid');
   expect(claimTimeStatus({}, 1_700_000_000).label).toBe('Within validity window');
+});
+
+test('a helper that rewrites the payload keeps a large id exactly', () => {
+  const next = setJwtJsonMember('{"id":9007199254740993}', 'iat', 1_700_000_000);
+  expect(next).toBe('{\n  "id": 9007199254740993,\n  "iat": 1700000000\n}');
+  // The header goes through the same exact handling when it is signed.
+  expect(serializeJwtJson('{"alg":"none","kid":9007199254740993}', { alg: 'HS256' })).toBe('{"alg":"HS256","kid":9007199254740993}');
+});
+
+describe('a browser without JSON.rawJSON', () => {
+  const raw = (JSON as { rawJSON?: unknown }).rawJSON;
+  beforeEach(() => {
+    delete (JSON as { rawJSON?: unknown }).rawJSON;
+  });
+  afterEach(() => {
+    (JSON as { rawJSON?: unknown }).rawJSON = raw;
+  });
+
+  test('decoding shows the original JSON text instead of a rounded copy', () => {
+    const part = decodeJwtPart(b64url('{"id":9007199254740993}'));
+    expect(part.ok && part.text).toBe('{"id":9007199254740993}');
+    // Nothing to round: the usual pretty print.
+    const plain = decodeJwtPart(b64url('{"id":1}'));
+    expect(plain.ok && plain.text).toBe('{\n  "id": 1\n}');
+  });
+
+  test('a payload helper refuses rather than round', () => {
+    expect(() => setJwtJsonMember('{"id":9007199254740993}', 'iat', 1)).toThrow("can't hold exactly");
+    expect(() => serializeJwtJson('{"kid":9007199254740993}', { alg: 'HS256' })).toThrow("can't hold exactly");
+    expect(setJwtJsonMember('{"id":1}', 'iat', 2)).toBe('{\n  "id": 1,\n  "iat": 2\n}');
+  });
 });
