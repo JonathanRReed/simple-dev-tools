@@ -8,6 +8,10 @@
  * up through `readShareParams` (lib/share), in the same vocabulary as its
  * share links.
  *
+ * If the browser blocks sessionStorage, the state waits in this module's
+ * memory instead, and the caller navigates client-side so the module survives
+ * the trip (see `handoffIsInMemory`). It is never written into the URL.
+ *
  * This module is deliberately dependency-free. It is loaded on every page by
  * the command palette, so it must not pull in the share-link compressor.
  */
@@ -17,10 +21,13 @@ export type HandoffParams = Record<string, string>;
 const HANDOFF_KEY = "sdt:handoff";
 /** A handoff older than this is stale (the navigation never happened). */
 const HANDOFF_MAX_AGE_MS = 60_000;
-/** Longest uncompressed share link used when sessionStorage is unavailable. */
-const MAX_FALLBACK_LINK_LENGTH = 4_000;
 
 const routeKey = (path: string) => (path === "/" ? "/" : path.replace(/\/$/, ""));
+
+type PendingHandoff = { route: string; params: HandoffParams; at: number };
+
+/** A handoff queued while sessionStorage was blocked. Read once, like the stored one. */
+let pendingInMemory: PendingHandoff | null = null;
 
 /** Queue `params` for the tool at `href`. Returns false if storage is unavailable. */
 export function stashHandoff(href: string, params: HandoffParams): boolean {
@@ -41,8 +48,15 @@ export function stashHandoff(href: string, params: HandoffParams): boolean {
  * mount. The last read is therefore remembered for a moment, for this route
  * only, so those repeat reads agree with the first.
  */
-let lastTaken: { route: string; params: HandoffParams; at: number } | null = null;
+let lastTaken: PendingHandoff | null = null;
 const REPEAT_READ_WINDOW_MS = 3_000;
+
+function takeMemoryHandoff(here: string): HandoffParams | null {
+  const pending = pendingInMemory;
+  pendingInMemory = null;
+  if (!pending || pending.route !== here) return null;
+  return Date.now() - pending.at > HANDOFF_MAX_AGE_MS ? null : pending.params;
+}
 
 function takeStoredHandoff(here: string): HandoffParams | null {
   let raw: string | null;
@@ -79,7 +93,9 @@ function takeStoredHandoff(here: string): HandoffParams | null {
 export function readHandoff(): HandoffParams | null {
   if (typeof window === "undefined") return null;
   const here = routeKey(window.location.pathname);
-  const fresh = takeStoredHandoff(here);
+  const stored = takeStoredHandoff(here);
+  const inMemory = takeMemoryHandoff(here);
+  const fresh = stored ?? inMemory;
   if (fresh) {
     lastTaken = { route: here, params: fresh, at: Date.now() };
     return fresh;
@@ -102,13 +118,36 @@ export function handoffArrivedAt(): number | null {
 }
 
 /**
- * Where to send the browser so the tool at `href` opens with `params`. Prefers
- * the handoff. If sessionStorage is unavailable it falls back to an
- * uncompressed share link when the state is small, and to the bare route when
- * it is not (the tool then opens empty rather than with truncated content).
+ * Where to send the browser so the tool at `href` opens with `params`. The
+ * answer is always the bare route: the content never goes into the URL, so it
+ * cannot land in the address bar or the history. It waits in sessionStorage,
+ * or in memory when storage is blocked. In that case `handoffIsInMemory()` is
+ * true and the caller must navigate client-side; after a full page load the
+ * tool opens empty.
  */
 export function handoffUrl(href: string, params: HandoffParams): string {
-  if (stashHandoff(href, params)) return href;
-  const raw = new URLSearchParams(params).toString();
-  return raw.length > MAX_FALLBACK_LINK_LENGTH ? href : `${href}#s=0:${raw}`;
+  if (stashHandoff(href, params)) {
+    pendingInMemory = null;
+  } else {
+    pendingInMemory = { route: routeKey(href), params, at: Date.now() };
+  }
+  return href;
+}
+
+/** True while a handoff waits in memory because sessionStorage was blocked. */
+export function handoffIsInMemory(): boolean {
+  return pendingInMemory !== null;
+}
+
+const PROBE_KEY = "sdt:handoff-probe";
+
+/** Whether this browser lets the handoff use sessionStorage at all. */
+export function canStashHandoff(): boolean {
+  try {
+    window.sessionStorage.setItem(PROBE_KEY, "1");
+    window.sessionStorage.removeItem(PROBE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }

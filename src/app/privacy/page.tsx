@@ -47,7 +47,8 @@ export default function PrivacyPage() {
           <p>
             Pasting into the home page box or search bar hands your text over using this tab&apos;s
             session storage. The tool clears it right when it opens, so nothing gets put into a URL
-            or your browser history.
+            or your browser history. If your browser blocks session storage, the text waits in the
+            page&apos;s memory instead, and it still never goes into a URL.
           </p>
         </PageSection>
 

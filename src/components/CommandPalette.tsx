@@ -16,10 +16,11 @@ import {
 } from "@/components/ui/command";
 import ThemeSwatch from "@/components/ThemeSwatch";
 import { ToolTile } from "@/components/ToolIcon";
+import { useOpenTool } from "@/hooks/use-open-tool";
 import { useQuickTools } from "@/hooks/use-recent-tools";
 import { useSingleKeyShortcuts } from "@/hooks/use-single-key-shortcuts";
 import { detect } from "@/lib/detect";
-import { handoffUrl } from "@/lib/handoff";
+import type { HandoffParams } from "@/lib/handoff";
 import { appThemes } from "@/lib/themes";
 import { getToolPage, toolCatalog, toolGroups, trustPages, type ToolMeta } from "@/lib/site";
 
@@ -65,12 +66,13 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
   const { pinnedTools, recentTools } = useQuickTools();
   const [shortcutsOn, setShortcutsOn] = useSingleKeyShortcuts();
 
+  const openTool = useOpenTool();
   const go = React.useCallback(
-    (href: string) => {
+    (href: string, params?: HandoffParams) => {
       setOpen(false);
-      window.location.assign(href);
+      openTool(href, params);
     },
-    [setOpen]
+    [setOpen, openTool]
   );
 
   // Reset the query each time the palette opens.
@@ -122,7 +124,7 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
                 key={match.kind}
                 value={`open pasted ${match.kind}`}
                 forceMount
-                onSelect={() => go(handoffUrl(match.href, match.params))}
+                onSelect={() => go(match.href, match.params)}
               >
                 <ToolTile icon={tool.icon} hue={tool.hue} className="size-7 rounded-md" />
                 <span className="flex min-w-0 flex-col">
