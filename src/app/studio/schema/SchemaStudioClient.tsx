@@ -120,7 +120,10 @@ function detectDialect(schema: any): "2020" | "2019" | "draft07" {
 // A fresh instance avoids the "schema with key/id already exists" error that a
 // memoized instance throws when an $id-bearing schema is recompiled after an
 // edit, and it sidesteps draft-07-only limitations for 2019-09 / 2020-12 specs.
-async function createAjv(dialect: "2020" | "2019" | "draft07"): Promise<AjvInstance> {
+async function createAjv(
+  dialect: "2020" | "2019" | "draft07",
+  dataTexts: ReadonlyMap<string, string>
+): Promise<AjvInstance> {
   const { default: addFormatsFn } = await import("ajv-formats");
   let instance: AjvInstance;
   if (dialect === "2020") {
@@ -134,8 +137,9 @@ async function createAjv(dialect: "2020" | "2019" | "draft07"): Promise<AjvInsta
     instance = new AjvCtor({ allErrors: true, strict: false });
   }
   // Check multipleOf in exact decimal arithmetic: Ajv's own check divides
-  // binary floats, so 0.3 against 0.1 failed.
-  withExactMultipleOf(instance);
+  // binary floats, so 0.3 against 0.1 failed. A number JavaScript prints
+  // differently (2^63) is read from the digits it was written with.
+  withExactMultipleOf(instance, dataTexts);
   // Register format keywords (date-time, email, uri, …) so they resolve instead
   // of being reported as unknown keywords.
   addFormatsFn(instance as any);
@@ -211,10 +215,10 @@ export default function SchemaStudioClient() {
           return { ok: false, errors: null, undecidable: status.reason };
         }
         const schemaForAjv = toAjvInput(schema).value;
-        const dataForAjv = toAjvInput(data).value;
+        const { value: dataForAjv, texts: dataTexts } = toAjvInput(data);
         // Pick an Ajv class that matches the schema's declared dialect, and use a
         // fresh instance per run so recompiling an $id-bearing schema never throws.
-        const validator = await createAjv(detectDialect(schemaForAjv));
+        const validator = await createAjv(detectDialect(schemaForAjv), dataTexts);
         const compiled = validator.compile(schemaForAjv as object);
         const valid = compiled(dataForAjv);
         return { ok: !!valid, errors: compiled.errors || null, undecidable: null };

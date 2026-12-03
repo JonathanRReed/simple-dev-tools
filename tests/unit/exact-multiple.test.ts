@@ -39,3 +39,27 @@ test('these cases are decidable, so the studio no longer reports them as uncerta
   const ajv = withExactMultipleOf(new Ajv({ strict: false }));
   expect(ajv.validate(toAjvInput(schema).value as object, toAjvInput(data).value)).toBe(true);
 });
+
+test('multipleOf reads a large integer from its original digits, not the shorter text JavaScript prints', () => {
+  // 2^63 prints as 9223372036854776000, which 5 divides; 9223372036854775808 is not a multiple of 5.
+  const schema = parseJsonExact('{"multipleOf":5}');
+  const data = parseJsonExact('9223372036854775808');
+  expect(exactValidationStatus(schema, data)).toEqual({ exact: true });
+  const input = toAjvInput(data);
+  const ajv = withExactMultipleOf(new Ajv({ strict: false }), input.texts);
+  expect(ajv.validate(toAjvInput(schema).value as object, input.value)).toBe(false);
+  // The same Number written the way JavaScript prints it is a multiple of 5.
+  const printed = toAjvInput(parseJsonExact('9223372036854776000'));
+  expect(withExactMultipleOf(new Ajv({ strict: false }), printed.texts).validate({ multipleOf: 5 }, printed.value)).toBe(true);
+  // Nested values are found by their path.
+  const nested = toAjvInput(parseJsonExact('{"a/b":[9223372036854775808]}'));
+  const nestedAjv = withExactMultipleOf(new Ajv({ strict: false }), nested.texts);
+  expect(nestedAjv.validate({ properties: { 'a/b': { items: { multipleOf: 5 } } } }, nested.value)).toBe(false);
+  expect(isExactMultiple(2 ** 63, 5, '9223372036854775808')).toBe(false);
+});
+
+test('without the original digits, a large integer under multipleOf is reported as uncertain', () => {
+  const schema = parseJsonExact('{"multipleOf":5}');
+  expect(exactValidationStatus(schema, parseJsonExact('9223372036854775808'), { texts: false })).toMatchObject({ exact: false });
+  expect(exactValidationStatus(schema, parseJsonExact('10'), { texts: false })).toEqual({ exact: true });
+});
