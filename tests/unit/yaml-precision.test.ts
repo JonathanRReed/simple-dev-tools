@@ -76,3 +76,15 @@ test('leaves circular aliases to the existing cycle check', () => {
   expect(() => assertAcyclic(value)).toThrow('Circular YAML aliases');
   expect(() => assertAcyclic(parseYamlWithoutUnsafeIntegers('a: &a {name: Ada}\nb: *a'))).not.toThrow();
 });
+
+test('a list used as a key that becomes the same string as another key is refused, not merged', () => {
+  // yaml turns the key [a, b] into the string "[ a, b ]", which the next key already uses.
+  expect(() => parseYamlWithoutUnsafeIntegers('? [a, b]\n: first\n"[ a, b ]": second\n')).toThrow(
+    'The keys [a, b] and "[ a, b ]" both become "[ a, b ]" after conversion, so one would be lost. Rename one of them.'
+  );
+  expect(() => parseYamlWithoutUnsafeIntegers('? {x: 1}\n: a\n"{ x: 1 }": b\n')).toThrow('both become "{ x: 1 }"');
+  // An alias used as a key is checked like the key it points at.
+  expect(() => parseYamlWithoutUnsafeIntegers('a: &k true\n? *k\n: 1\n"true": 2\n')).toThrow('both become "true"');
+  // Different collection keys are fine.
+  expect(parseYamlWithoutUnsafeIntegers('? [a, b]\n: first\n? [a, c]\n: second\n')).toEqual({ '[ a, b ]': 'first', '[ a, c ]': 'second' });
+});
