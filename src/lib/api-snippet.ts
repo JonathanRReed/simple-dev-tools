@@ -21,7 +21,6 @@ export type GenerateResult =
     }
   | { ok: false; error: string };
 
-/** Whether the HTTP method permits a request body. */
 function methodAllowsBody(method: string): boolean {
   return method !== "GET" && method !== "HEAD";
 }
@@ -59,7 +58,6 @@ function shellSingleQuote(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-/** Build the effective header map from custom rows + auth + body defaults. */
 function buildHeaderEntries(
   headers: HeaderRow[],
   authToken: string,
@@ -193,7 +191,6 @@ export function generateSnippets(
   }
   const curl = curlParts.join(" \\\n");
 
-  // ---- python ----
   const pyLines = ["import requests", "", `url = ${JSON.stringify(effectiveUrl)}`];
   pyLines.push(`headers = ${indentPython(headerObj)}`);
   if (includeBody) {

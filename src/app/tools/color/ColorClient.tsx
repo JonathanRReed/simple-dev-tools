@@ -20,10 +20,6 @@ import { HEX_TABLE } from "@/lib/base64";
 import { parseCssColor, type Rgba, clamp255, clamp01 } from "@/lib/color";
 import { contrastVerdict } from "@/lib/contrast";
 
-/* ------------------------------------------------------------------ *
- * Constants
- * ------------------------------------------------------------------ */
-
 const DEFAULT_COLOR = "#3b82f6";
 const SAMPLE_COLOR = "rebeccapurple";
 const DEFAULT_BG = "#ffffff";
@@ -31,10 +27,6 @@ const DEFAULT_BG = "#ffffff";
 /** localStorage key for the last-used color. Input only — never secrets.
  *  Guarded for static export (typeof window + try/catch). */
 const STORAGE_KEY = "sdt:color:value";
-
-/* ------------------------------------------------------------------ *
- * Persistence (guarded)
- * ------------------------------------------------------------------ */
 
 function loadStoredColor(): string | null {
   if (typeof window === "undefined") return null;
@@ -136,7 +128,6 @@ function toHslString(rgba: Rgba): string {
  * OKLCH: sRGB → linear → LMS (M1) → cbrt → OKLab (M2) → LCh
  * ------------------------------------------------------------------ */
 
-/** Gamma-decode a single sRGB channel (0..1) to linear-light. */
 function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
@@ -181,10 +172,6 @@ function toOklchString(rgba: Rgba): string {
   return `oklch(${Lpct}% ${Cstr} ${Hstr})`;
 }
 
-/* ------------------------------------------------------------------ *
- * WCAG contrast
- * ------------------------------------------------------------------ */
-
 /** WCAG relative luminance from sRGB 0..255. */
 function relativeLuminance({ r, g, b }: Rgba): number {
   const lin = (c: number) => {
@@ -217,10 +204,6 @@ function contrastRatio(fg: Rgba, bg: Rgba): number {
   return (lmax + 0.05) / (lmin + 0.05);
 }
 
-/* ------------------------------------------------------------------ *
- * Tints & shades
- * ------------------------------------------------------------------ */
-
 function mix(a: Rgba, b: Rgba, t: number): Rgba {
   return {
     r: a.r + (b.r - a.r) * t,
@@ -250,25 +233,16 @@ function buildRamp(base: Rgba): { hex: string; label: string }[] {
   return stops;
 }
 
-/* ------------------------------------------------------------------ *
- * Misc helpers
- * ------------------------------------------------------------------ */
-
 function round(n: number, digits: number): number {
   const f = Math.pow(10, digits);
   return Math.round(n * f) / f;
 }
 
-/** Pick black or white text for a given background, whichever has more contrast. */
 function readableText(bg: Rgba): string {
   const onWhite = contrastRatio({ r: 255, g: 255, b: 255, a: 1 }, bg);
   const onBlack = contrastRatio({ r: 0, g: 0, b: 0, a: 1 }, bg);
   return onBlack >= onWhite ? "#000000" : "#ffffff";
 }
-
-/* ------------------------------------------------------------------ *
- * Sub-components
- * ------------------------------------------------------------------ */
 
 function PassBadge({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
@@ -289,7 +263,6 @@ function PassBadge({ ok, children }: { ok: boolean; children: React.ReactNode })
 }
 
 
-/** A click-to-copy ramp swatch: square color block over its hex label. */
 function Swatch({ hex, label }: { hex: string; label: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -328,7 +301,6 @@ function Swatch({ hex, label }: { hex: string; label: string }) {
   );
 }
 
-/** A read-only conversion row with a swatch-free monospace value + copy. */
 function ConvRow({ title, value }: { title: string; value: string }) {
   return (
     <ResultPanel title={title} copyValue={value}>
@@ -336,10 +308,6 @@ function ConvRow({ title, value }: { title: string; value: string }) {
     </ResultPanel>
   );
 }
-
-/* ------------------------------------------------------------------ *
- * Main component
- * ------------------------------------------------------------------ */
 
 export default function ColorClient() {
   const [text, setText] = useState(DEFAULT_COLOR);
@@ -401,7 +369,6 @@ export default function ColorClient() {
 
   const ramp = useMemo(() => (parsed ? buildRamp(parsed) : null), [parsed]);
 
-  // Conversions for the primary color.
   const conv = useMemo(() => {
     if (!parsed) return null;
     return {
@@ -413,7 +380,6 @@ export default function ColorClient() {
     };
   }, [parsed]);
 
-  // Contrast results.
   const contrast = useMemo(() => {
     if (!fg || !bg) return null;
     // Badges use the unrounded ratio. The displayed ratio gets extra digits
@@ -485,7 +451,6 @@ export default function ColorClient() {
       shortcuts={shortcuts}
     >
       <div className="space-y-8">
-        {/* ---- Input row ---- */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start">
           <div className="flex flex-col gap-3">
             <Field
@@ -527,7 +492,6 @@ export default function ColorClient() {
             ) : null}
           </div>
 
-          {/* Big preview swatch */}
           <div className="flex flex-col gap-1.5">
             <Label>Preview</Label>
             <div
@@ -549,7 +513,6 @@ export default function ColorClient() {
           </div>
         </div>
 
-        {/* ---- Conversions ---- */}
         {conv ? (
           <div className="space-y-3">
             <Label>Conversions</Label>
@@ -563,7 +526,6 @@ export default function ColorClient() {
           </div>
         ) : null}
 
-        {/* ---- Tints & shades ---- */}
         {ramp ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -580,7 +542,6 @@ export default function ColorClient() {
           </div>
         ) : null}
 
-        {/* ---- WCAG contrast checker ---- */}
         <div className="space-y-4 border-t border-border pt-6">
           <div className="space-y-1">
             <Label>WCAG contrast checker</Label>
@@ -639,7 +600,6 @@ export default function ColorClient() {
                 </div>
               </Field>
 
-              {/* Live preview */}
               <div className="flex flex-col gap-1.5">
                 <Label>Preview</Label>
                 <div
@@ -658,7 +618,6 @@ export default function ColorClient() {
               </div>
             </div>
 
-            {/* Ratio + pass/fail */}
             <div className="flex flex-col gap-3">
               <ResultPanel
                 title="Contrast ratio"

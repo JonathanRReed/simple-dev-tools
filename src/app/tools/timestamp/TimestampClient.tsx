@@ -37,7 +37,6 @@ function relativeTimeFormatter(): Intl.RelativeTimeFormat {
   return cachedRelativeTimeFormatter;
 }
 
-/** Resolve the browser's IANA zone label, guarded for odd runtimes. */
 function resolvedZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "local";
@@ -130,7 +129,6 @@ function supportedZones(): string[] {
   return FALLBACK_ZONES;
 }
 
-/** Format a moment in a specific IANA zone, guarded against bad zone ids. */
 function formatInZone(date: Date, timeZone: string): string {
   try {
     return date.toLocaleString(undefined, {

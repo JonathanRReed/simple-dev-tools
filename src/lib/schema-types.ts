@@ -1,4 +1,3 @@
-/** TypeScript and Zod generation for Schema & Types Studio. */
 import { ExactNumber } from "./exact-number";
 
 /** Emit a TypeScript literal type, widening ExactNumber / non-finite / -0. */
@@ -27,7 +26,6 @@ function zodLiteralExpr(v: unknown): string {
   return "z.unknown()";
 }
 
-// --- JSON Schema helpers ----
 type JSONSchema = any;
 
 // Sanitize a type/identifier name the SAME way for declarations AND $refs so
@@ -65,7 +63,6 @@ export const isLikelyJsonSchema = (obj: any): boolean => {
   return false;
 };
 
-// Build an optional JSDoc block from a schema's title/description.
 const jsDoc = (schema: JSONSchema): string => {
   if (!schema || typeof schema !== "object") return "";
   // Escape any "*/" so a title/description containing it can't terminate the
@@ -158,7 +155,6 @@ const tsTypeFromSchema =
     }
   };
 
-// Collect every $ref target referenced anywhere in a schema tree.
 const collectRefs = function collectSchemaRefs(node: any, acc: Set<string>) {
   if (!node || typeof node !== "object") return;
   if (Array.isArray(node)) {
@@ -208,7 +204,6 @@ const collectNamedDefs =
       for (const [name, def] of Object.entries(src)) add(name, def);
     }
 
-    // Ensure every LOCAL referenced name resolves to a declaration.
     const refs = new Set<string>();
     collectRefs(root, refs);
     for (const ref of refs) {
@@ -360,8 +355,6 @@ export const generateZodFromJsonSchema =
     return blocks.join("\n\n");
   };
 
-// OpenAPI / Swagger: pull the schema map from components.schemas (3.x) or
-// top-level definitions (Swagger 2.0).
 const openApiSchemaMap = (spec: any): Record<string, any> => {
   const fromComponents = spec?.components?.schemas;
   if (fromComponents && typeof fromComponents === "object") return fromComponents;

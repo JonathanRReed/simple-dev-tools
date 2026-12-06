@@ -218,7 +218,6 @@ const KEY_LEGENDS: readonly string[] = [
 ];
 
 export type ToolMeta = ToolPageInfo & {
-  /** Hue of the family this tool belongs to. */
   hue: ToolHue;
   /** Family name, e.g. "Data". */
   family: string;

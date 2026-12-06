@@ -66,7 +66,6 @@ function contrast(a: Rgb, b: Rgb): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Pull one `:root[data-theme="…"] { … }` block out of globals.css. */
 function themeBlock(theme: string): string {
   const match = CSS.match(
     new RegExp(`:root\\[data-theme="${theme}"\\]\\s*\\{([^}]*)\\}`)

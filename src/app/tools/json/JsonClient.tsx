@@ -44,10 +44,6 @@ const SAMPLE = `{
   "meta": { "region": "us-west", "weird key": 7 }
 }`;
 
-/* ------------------------------------------------------------------ */
-/* Transforms                                                          */
-/* ------------------------------------------------------------------ */
-
 function topLevelType(value: unknown): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
@@ -98,7 +94,6 @@ function maxDepth(value: unknown): number {
   return max;
 }
 
-/** key count (objects) or length (arrays) at the top level. */
 function topLevelCount(value: unknown): number | null {
   if (Array.isArray(value)) return value.length;
   if (value !== null && typeof value === "object") {
@@ -130,10 +125,6 @@ function formatBytes(n: number): string {
 function serialize(value: unknown, format: Format, verb?: string): string {
   return serializeWorkbench(value, format, verb);
 }
-
-/* ------------------------------------------------------------------ */
-/* Component                                                           */
-/* ------------------------------------------------------------------ */
 
 export default function JsonClient() {
   const [source, setSource, clearSource, loadSource] = useStoredState(STORAGE_KEY, "", { companions: SOURCE_COMPANIONS });
@@ -221,7 +212,6 @@ export default function JsonClient() {
     }
   }, [isValid, parsed, targetFormat]);
 
-  // Path query result.
   const queryResult = useMemo<
     { kind: "idle" } | { kind: "missing" } | { kind: "value"; text: string } | { kind: "error"; message: string }
   >(() => {
@@ -243,8 +233,6 @@ export default function JsonClient() {
       return { kind: "error", message: msg };
     }
   }, [query, isValid, parsed]);
-
-  /* ----- Actions (operate on the source textarea) ----- */
 
   const applyToSource = (transform: (value: unknown) => unknown, format: Format, verb: string) => {
     if (!isValid) return;
@@ -354,7 +342,6 @@ export default function JsonClient() {
       shortcuts={shortcuts}
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
-        {/* ---------------- Source column ---------------- */}
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label id="src-fmt-label">Source format</Label>
@@ -404,7 +391,6 @@ export default function JsonClient() {
             <Alert key={warning} variant="warning">{warning}</Alert>
           ))}
 
-          {/* Action row */}
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={handleFormat} disabled={!isValid}>
               <AlignLeft aria-hidden="true" />
@@ -421,7 +407,6 @@ export default function JsonClient() {
           </div>
           {actionError ? <Alert variant="error">{actionError}</Alert> : null}
 
-          {/* Stats line */}
           <div className="flex flex-wrap items-center gap-2 well px-3 py-2 font-mono text-xs text-muted-foreground">
             <Badge variant={isValid ? "default" : isEmpty ? "outline" : "destructive"}>
               {isEmpty ? "Empty" : isValid ? "Valid" : "Invalid"}
@@ -441,7 +426,6 @@ export default function JsonClient() {
           </div>
         </div>
 
-        {/* ---------------- Output column ---------------- */}
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Label id="tgt-fmt-label">Target format</Label>
@@ -494,7 +478,6 @@ export default function JsonClient() {
             )}
           </ResultPanel>
 
-          {/* Path query */}
           <Field
             label="Path query"
             htmlFor="json-path"

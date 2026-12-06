@@ -23,7 +23,6 @@ export interface ToolShellProps {
   shareParams?: () => Record<string, string> | null;
   /** Shortcut list shown in the help dialog (a keyboard button joins the top bar). */
   shortcuts?: ToolShortcut[];
-  /** Hide the local-first indicator (rarely needed). */
   hideTrustBadge?: boolean;
   className?: string;
   contentClassName?: string;

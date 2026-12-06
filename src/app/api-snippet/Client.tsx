@@ -253,7 +253,6 @@ export default function ApiSnippetClient() {
     >
       <p className="mb-4 text-xs text-muted-foreground">Share links carry your request details. Common auth fields get stripped out, but check the URL, headers, and body before sending a link.</p>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Request definition */}
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
             <Field label="Method" htmlFor={methodId}>
@@ -445,7 +444,6 @@ export default function ApiSnippetClient() {
           </Field>
         </div>
 
-        {/* Output */}
         <div className="flex flex-col gap-4">
           {!hasUrl && !parseError ? (
             <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 well border-dashed p-6 text-center">

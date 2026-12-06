@@ -78,7 +78,6 @@ export function hueTextClass(hue: ToolHue): string {
   return hueText[hue];
 }
 
-/** Solid fill in a family's hue, for legend dots. */
 export function hueDotClass(hue: ToolHue): string {
   return hueDot[hue];
 }
@@ -89,7 +88,6 @@ type ToolTileProps = {
   className?: string;
 };
 
-/** A tool's icon on a tile tinted with its family hue. */
 export function ToolTile({ icon, hue, className }: ToolTileProps) {
   const Icon = iconMap[icon];
   return (

@@ -112,7 +112,6 @@ function decodeBase64UrlJson(part: string): Record<string, unknown> | null {
   }
 }
 
-/** Share of characters that are ordinary printable text. */
 function printableRatio(text: string): number {
   if (text.length === 0) return 0;
   let printable = 0;
@@ -606,7 +605,6 @@ function buildFallbacks(value: string, exact: string, lines: string[]): Detectio
   return out.slice(0, 3);
 }
 
-/** Work out what `input` looks like and which tools can open it. */
 export function detect(input: string): DetectionResult {
   const value = input.trim();
   if (value === "") return { matches: [], fallbacks: [] };
