@@ -71,7 +71,6 @@ const CodeEditor = dynamic(() => import("@/components/tool/CodeEditor"), {
 
 type MermaidModule = typeof import("mermaid");
 
-/** Parse width/height out of an SVG's viewBox attribute as a dimensions fallback. */
 function viewBoxDimensions(svg: string): { width: number; height: number } | null {
   const match = svg.match(/viewBox\s*=\s*["']\s*[\d.+-]+\s+[\d.+-]+\s+([\d.+-]+)\s+([\d.+-]+)/i);
   if (!match) return null;
@@ -87,7 +86,6 @@ const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 0.25;
 
-/** Clamp a zoom factor into the supported [ZOOM_MIN, ZOOM_MAX] range. */
 function clampZoom(value: number): number {
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value));
 }

@@ -54,7 +54,6 @@ export default function ThemeMenu({ trigger }: ThemeMenuProps) {
             <Monitor className="size-4" />
           </span>
           <span className="flex-1 text-sm font-semibold">System</span>
-          {/* While System is active, say which palette the device resolved to. */}
           {isSystem ? (
             <>
               <span className="text-xs text-muted-foreground">{getAppTheme(current)?.label ?? current}</span>

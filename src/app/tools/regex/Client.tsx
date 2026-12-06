@@ -148,7 +148,6 @@ function RegexLabInner() {
   const replaced = evaluation.replaced;
   const split = evaluation.split;
 
-  // Build highlight segments from match index + length.
   const segments = useMemo<Segment[]>(() => {
     if (!re || matches.length === 0) return [{ text, matched: false }];
     const segs: Segment[] = [];
@@ -183,7 +182,6 @@ function RegexLabInner() {
     return re.global ? matches.length + (matchesResult.truncated ? 1 : 0) : 1;
   }, [re, matches.length, matchesResult.truncated]);
 
-  // Plain-text export of the matches list for copying.
   const matchesText = useMemo(() => {
     return matches
       .map((m) => {
@@ -246,7 +244,6 @@ function RegexLabInner() {
 
   return (
     <ToolShell toolbar={toolbar} contentClassName="flex flex-col gap-6">
-      {/* Pattern + flags */}
       <div className="flex flex-col gap-3">
         <Field
           label="Pattern"
@@ -299,7 +296,6 @@ function RegexLabInner() {
           <Badge variant={matches.length ? "default" : "outline"}>{matchCountLabel}</Badge>
         </div>
 
-        {/* Live count summary: matches, capture groups, projected replacements. */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="flex items-center gap-1.5">
             <span className="ui-label">Matches</span>
@@ -318,7 +314,6 @@ function RegexLabInner() {
         {error ? <Alert variant="error">{error}</Alert> : null}
       </div>
 
-      {/* Inputs */}
       {evaluation.pending && <p role="status" className="text-sm text-muted-foreground">Checking pattern…</p>}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Field label="Test String" htmlFor="regex-test">
@@ -350,7 +345,6 @@ function RegexLabInner() {
         </Field>
       </div>
 
-      {/* Outputs */}
       <Tabs defaultValue="highlight">
         <TabsList>
           <TabsTrigger value="highlight">Highlight</TabsTrigger>
@@ -538,7 +532,6 @@ function RegexLabInner() {
         </TabsContent>
       </Tabs>
 
-      {/* Cheat sheet */}
       <div className="well p-4">
         <details>
           <summary className="cursor-pointer text-xs font-semibold text-foreground">

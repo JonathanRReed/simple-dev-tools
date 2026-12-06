@@ -66,7 +66,6 @@ export function RecentToolsProvider({ children }: { children: React.ReactNode })
     });
   }, []);
 
-  // Record the active tool whenever the route changes.
   React.useEffect(() => {
     if (pathname) recordVisit(pathname);
   }, [pathname, recordVisit]);

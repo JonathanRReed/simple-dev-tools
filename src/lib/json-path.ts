@@ -1,8 +1,3 @@
-/**
- * JSON path resolution (`a.b[0].c`, `users[2]["weird key"]`, `[0].name`),
- * extracted from the JSON Workbench so it can be unit-tested and reused.
- */
-
 export type PathSeg = { kind: "key"; value: string } | { kind: "index"; value: number };
 
 /**
@@ -23,7 +18,6 @@ export function parsePath(path: string): PathSeg[] {
     }
     if (c === "[") {
       i += 1;
-      // skip whitespace
       while (i < n && path[i] === " ") i += 1;
       const q = path[i];
       if (q === '"' || q === "'") {
@@ -77,7 +71,6 @@ export function parsePath(path: string): PathSeg[] {
       continue;
     }
 
-    // bare key: read until . or [
     const start = i;
     while (i < n && path[i] !== "." && path[i] !== "[") {
       i += 1;

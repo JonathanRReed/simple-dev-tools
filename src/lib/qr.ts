@@ -33,7 +33,6 @@ export function qrSizeNote(raw: string): string {
   return `Size is ${range}`;
 }
 
-/** Whether the encoder fits the text at this level, and in which version. */
 export function qrFit(text: string, bytes: number, level: QrLevel): { fits: boolean; version: number | null } {
   if (bytes <= QR_BYTE_CAPACITY[level] && bytes > 0) return { fits: true, version: null };
   if (bytes === 0) return { fits: true, version: null };
@@ -44,7 +43,6 @@ export function qrFit(text: string, bytes: number, level: QrLevel): { fits: bool
   }
 }
 
-/** Field hint or error for the QR text. */
 export function qrCapacityText(bytes: number, level: QrLevel, fit: { fits: boolean; version: number | null }): string {
   const count = bytes.toLocaleString("en-US");
   const cap = QR_BYTE_CAPACITY[level].toLocaleString("en-US");

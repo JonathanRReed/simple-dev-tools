@@ -7,23 +7,16 @@ import { cn } from "@/lib/utils";
 
 export interface ResultPanelProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
-  /** Optional monospace header label. */
   title?: React.ReactNode;
   /** When provided, a CopyButton is shown in the header. */
   copyValue?: string | (() => string);
   /** Extra header actions (rendered before the copy button). */
   actions?: React.ReactNode;
-  /** Constrain body height + scroll. */
   scroll?: boolean;
-  /** Render the body as a monospace <pre> block. */
   mono?: boolean;
   bodyClassName?: string;
 }
 
-/**
- * The shared readout: a well cut into the tool panel, with an optional header
- * (label + actions + copy).
- */
 const ResultPanel = React.forwardRef<HTMLDivElement, ResultPanelProps>(
   (
     { title, copyValue, actions, scroll, mono, className, bodyClassName, children, ...props },

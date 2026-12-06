@@ -6,11 +6,9 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 export interface FieldProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** Field label text. */
   label: React.ReactNode;
   /** id of the control this label points at (sets htmlFor). */
   htmlFor?: string;
-  /** Optional helper text shown under the control. */
   hint?: React.ReactNode;
   /** Optional error text (overrides hint, styled destructive). */
   error?: React.ReactNode;
@@ -18,10 +16,6 @@ export interface FieldProps extends React.HTMLAttributes<HTMLDivElement> {
   action?: React.ReactNode;
 }
 
-/**
- * A labeled control wrapper, so every field has a real label and consistent
- * hint and error slots.
- */
 const Field = React.forwardRef<HTMLDivElement, FieldProps>(
   ({ label, htmlFor, hint, error, action, className, children, ...props }, ref) => (
     <div ref={ref} className={cn("flex flex-col gap-1.5", className)} {...props}>

@@ -33,22 +33,18 @@ test('JSON conversion and JWT verification return usable output', async ({ page 
 });
 
 test('new tools render with samples and trust badge', async ({ page }) => {
-  // Text Diff
   await page.goto('/tools/diff/');
   await page.getByRole('button', { name: 'Sample' }).first().click();
   await expect(page.getByText(/removed|added/i).first()).toBeVisible();
 
-  // File Hash Checker
   await page.goto('/tools/hash/');
   await page.getByRole('button', { name: 'Sample' }).click();
   await expect(page.getByText(/^[a-f0-9]{64}$/i).first()).toBeVisible();
 
-  // Markdown Preview
   await page.goto('/tools/markdown/');
   await page.getByRole('button', { name: 'Sample' }).click();
   await expect(page.getByRole('region', { name: /Rendered markdown preview/i })).toBeVisible();
 
-  // Querystring Editor
   await page.goto('/tools/query/');
   await page.getByRole('button', { name: 'Sample' }).click();
   await expect(page.locator('tbody tr').first()).toBeVisible();

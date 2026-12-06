@@ -155,7 +155,6 @@ export default function SchemaStudioClient() {
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
-  // Types tab state
   const [typesMode, setTypesMode] = useState<"ts" | "zod">("ts");
   const [typesOutput, setTypesOutput] = useState<string>("");
   const [typesError, setTypesError] = useState<string | null>(null);
@@ -240,7 +239,6 @@ export default function SchemaStudioClient() {
     }
   }, [tab, schemaText, dataText]);
 
-  // Debounced validation: run once the user stops typing.
   useEffect(() => {
     if (tab !== "validate") return;
     if (!debouncedInputs.schema.trim() || !debouncedInputs.data.trim()) {
@@ -325,7 +323,6 @@ export default function SchemaStudioClient() {
         setTypesOutput(code);
         return;
       }
-      // Otherwise, JSON Schema route (shared schemaText source).
       const text = schemaText?.trim();
       if (!text) throw new Error("Enter a JSON Schema before generating types.");
       const schema: any = parseJsonExact(text);
@@ -540,7 +537,6 @@ export default function SchemaStudioClient() {
           <TabsTrigger value="types">Types</TabsTrigger>
         </TabsList>
 
-        {/* Source */}
         <TabsContent value="source">
           <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-[150px_1fr]">
             <Field label="Format" className="md:pt-1">
@@ -666,7 +662,6 @@ export default function SchemaStudioClient() {
           </div>
         </TabsContent>
 
-        {/* Docs */}
         <TabsContent value="docs">
           <div className="w-full">
             {!parsedStatus ? (
@@ -686,7 +681,6 @@ export default function SchemaStudioClient() {
           </div>
         </TabsContent>
 
-        {/* Validate */}
         <TabsContent value="validate">
           <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2">
             <div className="flex flex-col gap-3">
@@ -761,7 +755,6 @@ export default function SchemaStudioClient() {
           </div>
         </TabsContent>
 
-        {/* Types */}
         <TabsContent value="types">
           <div className="flex w-full flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">

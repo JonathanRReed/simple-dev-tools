@@ -35,18 +35,15 @@ describe("decodeUlidTimestamp", () => {
   });
 
   test("throws error when invalid characters occur in the random suffix", () => {
-    // Invalid character 'U' in position 20 of a 26-char string
     expect(() => decodeUlidTimestamp("01ARZ3NDEKTSV4RRFFQU69G5FA")).toThrow(
       "ULID contains characters outside Crockford base32."
     );
-    // Invalid character '!' in the random suffix
     expect(() => decodeUlidTimestamp("01ARZ3NDEKTSV4RRFFQ69G5FA!")).toThrow(
       "ULID contains characters outside Crockford base32."
     );
   });
 
   test("throws error on non-ASCII input", () => {
-    // Non-ASCII CJK character '漢' at position 25 of a 26-char string
     expect(() => decodeUlidTimestamp("01ARZ3NDEKTSV4RRFFQ69G5FA漢")).toThrow(
       "ULID contains characters outside Crockford base32."
     );

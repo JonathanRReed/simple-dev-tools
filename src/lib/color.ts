@@ -99,7 +99,6 @@ export function hslToRgb(h: number, s: number, l: number, a: number): Rgba {
   };
 }
 
-/** Fast-path parsing for hsl()/hsla() strings. */
 export function parseHslFunction(str: string): Rgba | null {
   if (!str) return null;
   const s = str.trim();
@@ -405,15 +404,12 @@ const PARSE_COLOR_CACHE_MAX_SIZE = 256;
 const parseColorCache = new Map<string, Rgba>();
 
 function parseCssColorFast(value: string): Rgba | null {
-  // Fast path 1: Hex format (#rgb, #rgba, #rrggbb, #rrggbbaa)
   const hexParsed = parseHexColor(value);
   if (hexParsed) return hexParsed;
 
-  // Fast path 2: rgb() / rgba() / color(srgb ...) function strings
   const rgbParsed = parseRgbFunction(value);
   if (rgbParsed) return rgbParsed;
 
-  // Fast path 3: hsl() / hsla() function strings
   const hslParsed = parseHslFunction(value);
   if (hslParsed) return hslParsed;
 
@@ -421,7 +417,6 @@ function parseCssColorFast(value: string): Rgba | null {
   const labParsed = parseLabFunction(value);
   if (labParsed) return labParsed;
 
-  // Fast path 5: Named CSS colors (e.g. tomato, rebeccapurple, transparent)
   const name = value.toLowerCase();
   if (Object.hasOwn(NAMED_COLORS, name)) return { ...NAMED_COLORS[name] };
 

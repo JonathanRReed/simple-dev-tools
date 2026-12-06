@@ -43,7 +43,6 @@ const rowClass = cn(
 
 const groupLabelClass = 'ui-label h-7 px-2 text-xs';
 
-/** The lit bar that marks the current page, like an indicator beside a switch. */
 function ActiveBar() {
   return (
     <span
