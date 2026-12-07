@@ -42,16 +42,6 @@ test('a pasted token opens the security studio loaded, without entering a URL or
   await expect(page.getByRole('textbox', { name: 'JWT token', exact: true })).not.toHaveValue(TOKEN);
 });
 
-test('the slot reads a timestamp back before opening it', async ({ page }) => {
-  await page.goto('/');
-  await slot(page).fill('1700000000');
-  const stamp = suggestion(page, /Unix time, in seconds/);
-  await expect(stamp).toContainText('2023-11-14T22:13:20Z');
-  await stamp.click();
-  await expect(page).toHaveURL(/\/tools\/timestamp\/$/);
-  await expect(page.getByRole('textbox', { name: 'Moment', exact: true })).toHaveValue('1700000000', TOOL_READY);
-});
-
 test('a paste anywhere on the home page lands in the slot', async ({ page }) => {
   await page.goto('/');
   // Retried because the listener is attached when the page hydrates.

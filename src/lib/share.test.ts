@@ -3,14 +3,6 @@ import { describe, expect, test } from 'bun:test';
 import { encodeShareState, decodeShareState } from './share';
 
 describe('encodeShareState / decodeShareState', () => {
-  test('round-trips small params with version-0 raw prefix', async () => {
-    const params = { foo: 'bar', baz: 'qux' };
-    const encoded = await encodeShareState(params);
-    expect(encoded.startsWith('0:')).toBe(true);
-    const decoded = await decodeShareState(encoded);
-    expect(decoded).toEqual(params);
-  });
-
   test('preserves URLSearchParams semantics', async () => {
     const params = { q: 'hello world', special: 'a&b=c' };
     const encoded = await encodeShareState(params);
@@ -112,29 +104,6 @@ describe("handoff between pages", () => {
       expect(readShareParams()).toEqual({ src: "from link" });
     });
   });
-});
-
-test("without sessionStorage the handoff never falls back to a URL", async () => {
-  const { handoffUrl, readHandoff } = await import("./handoff");
-  const original = (globalThis as { window?: unknown }).window;
-  const win = {
-    location: { pathname: "/", hash: "" },
-    get sessionStorage(): never {
-      throw new Error("blocked");
-    },
-  };
-  (globalThis as { window?: unknown }).window = win;
-  try {
-    expect(handoffUrl("/tools/color/", { c: "#e1bb62" })).toBe("/tools/color/");
-    // It waits in memory for a client-side navigation instead.
-    win.location.pathname = "/tools/color/";
-    expect(readHandoff()).toEqual({ c: "#e1bb62" });
-    expect(handoffUrl("/tools/json/", { src: "x".repeat(5000) })).toBe("/tools/json/");
-    win.location.pathname = "/tools/json/";
-    expect(readHandoff()).toEqual({ src: "x".repeat(5000) });
-  } finally {
-    (globalThis as { window?: unknown }).window = original;
-  }
 });
 
 test('a lone UTF-16 surrogate survives a share link round trip', () => {

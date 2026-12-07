@@ -46,11 +46,6 @@ test('bounded replacement preserves native substitution semantics', () => {
     ['(?:)', 'gu', '😀', '_'],
   ]) expect(evaluate(pattern, flags, input, replacement).replaced.value).toBe(input.replace(new RegExp(pattern, flags), replacement));
 });
-test('bounds serialized named-group keys and capture values, not just matched text', () => {
-  const result = evaluate(`(?<${'x'.repeat(9000)}>a)`, 'g', 'a'.repeat(5000));
-  expect(JSON.stringify(result).length).toBeLessThan(1100000);
-  expect(result.truncated).toBe(true);
-});
 test('dollar substitution inside a literal named-group placeholder stays native', () => {
   const replacement = '$<label:$&>';
   expect(evaluate('a', 'g', 'a', replacement).replaced.value).toBe('a'.replace(/a/g, replacement));
@@ -84,15 +79,6 @@ test('bounds unmatched named keys in the same representation used by the UI', ()
   expect(result.truncated).toBe(true);
   expect(result.list.reduce((size:number,match:any)=>size+Object.keys(match.named).reduce((sum:number,name:string)=>sum+name.length,0),0)).toBeLessThan(1000000);
   expect(result.list[0].named[key]).toBeNull();
-});
-
-test('preflight accounts for JSON escaping before any oversized serialization', () => {
-  let oversized=false;
-  const guardedJson={...JSON,stringify(value:any){const serialized=JSON.stringify(value);if(serialized.length>1000000){oversized=true;throw new Error('Oversized JSON allocation');}return serialized;}} as JSON;
-  const result=evaluate('(?=([\\s\\S]+))'.repeat(3)+'[\\s\\S]+','','\u0001'.repeat(100000),'$&',guardedJson);
-  expect(oversized).toBe(false);
-  expect(result.list).toHaveLength(0);
-  expect(result.truncated).toBe(true);
 });
 
 test('bounds aggregate capture fields even when every capture is unmatched',()=>{

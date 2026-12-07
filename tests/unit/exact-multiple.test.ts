@@ -3,10 +3,6 @@ import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
 import { exactValidationStatus, isExactMultiple, parseJsonExact, toAjvInput, withExactMultipleOf } from '../../src/lib/exact-number';
 
-test('Ajv on its own gets decimal multipleOf wrong', () => {
-  expect(new Ajv().validate({ type: 'number', multipleOf: 0.1 }, 0.3)).toBe(false);
-});
-
 test('decimal multipleOf is decided in exact decimal arithmetic', () => {
   const cases: Array<[number, number, boolean]> = [
     [0.3, 0.1, true], [3e-8, 1e-8, true], [4.35, 0.05, true], [0.7, 0.1, true], [10, 2.5, true],

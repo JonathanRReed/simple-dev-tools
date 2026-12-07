@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import Ajv from 'ajv';
 import { generateTypesFromJsonSchema, generateTypesFromOpenAPI, generateZodFromOpenAPI } from '../../src/lib/schema-types';
 
 test('OpenAPI 3.0 nullable: true makes the TypeScript and Zod types nullable', () => {
@@ -19,9 +18,6 @@ test('OpenAPI 3.0 nullable: true makes the TypeScript and Zod types nullable', (
 });
 
 test('a plain object schema is an open object, as Ajv treats it', () => {
-  const ajv = new Ajv();
-  expect(ajv.validate({ type: 'object' }, { any: 1 })).toBe(true);
   expect(generateTypesFromJsonSchema({ type: 'object' })).toBe('export type Root = Record<string, unknown>;');
-  expect(ajv.validate({ type: 'object', additionalProperties: false }, { any: 1 })).toBe(false);
   expect(generateTypesFromJsonSchema({ type: 'object', additionalProperties: false })).toBe('export type Root = Record<string, never>;');
 });

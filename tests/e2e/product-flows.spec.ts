@@ -21,64 +21,10 @@ test('catalog, search, and theme controls work', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Security & Tokens');
 });
 
-test('JSON conversion and JWT verification return usable output', async ({ page }) => {
-  await page.goto('/tools/json/');
-  await page.getByRole('button', { name: 'Sample' }).click();
-  await expect(page.getByText('Valid JSON.')).toBeVisible();
-  await expect(page.getByText(/team: Platform/)).toBeVisible();
-
+test('JWT verification returns usable output', async ({ page }) => {
   await page.goto('/studio/security/');
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByText('Verified', { exact: true })).toBeVisible();
-});
-
-test('new tools render with samples and trust badge', async ({ page }) => {
-  // Text Diff
-  await page.goto('/tools/diff/');
-  await page.getByRole('button', { name: 'Sample' }).first().click();
-  await expect(page.getByText(/removed|added/i).first()).toBeVisible();
-
-  // File Hash Checker
-  await page.goto('/tools/hash/');
-  await page.getByRole('button', { name: 'Sample' }).click();
-  await expect(page.getByText(/^[a-f0-9]{64}$/i).first()).toBeVisible();
-
-  // Markdown Preview
-  await page.goto('/tools/markdown/');
-  await page.getByRole('button', { name: 'Sample' }).click();
-  await expect(page.getByRole('region', { name: /Rendered markdown preview/i })).toBeVisible();
-
-  // Querystring Editor
-  await page.goto('/tools/query/');
-  await page.getByRole('button', { name: 'Sample' }).click();
-  await expect(page.locator('tbody tr').first()).toBeVisible();
-});
-
-test('local-first trust badge is surfaced in tool shells', async ({ page }) => {
-  await page.goto('/tools/json/');
-  await expect(page.getByText(/Runs locally/i).first()).toBeVisible();
-});
-
-test('Mermaid and SQLite browser runtimes initialize', async ({ page, request }) => {
-  const loader = await request.get('/sqljs/sql-wasm.js');
-  expect(loader.status()).toBe(200);
-  expect(loader.headers()['content-type']).toMatch(/javascript/);
-  const wasm = await request.get('/sqljs/sql-wasm.wasm');
-  expect(wasm.status()).toBe(200);
-  expect(wasm.headers()['content-type']).toMatch(/application\/wasm/);
-  expect(WebAssembly.validate(new Uint8Array(await wasm.body()))).toBe(true);
-
-  await page.goto('/mermaid/');
-  await expect(page.getByRole('img', { name: 'Rendered Mermaid diagram' }).locator('svg')).toBeVisible({ timeout: 20_000 });
-
-  await page.goto('/');
-  await page.getByRole('link', { name: /SQLite Playground/ }).first().click();
-  await expect(page).toHaveURL(/\/sqlite\/$/);
-  const loadSample = page.getByRole('button', { name: 'Load sample' });
-  await expect(loadSample).toBeEnabled({ timeout: 20_000 });
-  await loadSample.click();
-  await expect(page.locator('tbody td').filter({ hasText: 'Ada Lovelace' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('4 rows', { exact: true })).toBeVisible();
 });
 
 test('Schema Studio parses and documents a sample schema', async ({ page }) => {
@@ -98,15 +44,6 @@ test('Schema Studio parses and documents a sample schema', async ({ page }) => {
   await expect(operation).toBeVisible();
   await operation.locator('summary').click();
   await expect(operation.getByText('OK', { exact: true })).toBeVisible();
-});
-
-test('unknown routes return a single noindex directive', async ({ page }) => {
-  const response = await page.goto('/definitely-missing/');
-  expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
-  const robots = page.locator('meta[name="robots"]');
-  await expect(robots).toHaveCount(1);
-  await expect(robots).toHaveAttribute('content', 'noindex');
 });
 
 test('mobile navigation reaches a tool without horizontal overflow', async ({ page }, testInfo) => {

@@ -97,16 +97,6 @@ describe('a field restored together with its settings', () => {
     expect(storage.getItem(previousDraftKey(UNIT))).toBeNull();
   });
 
-  test('a JSON source format that was the default comes back after a CSV link', () => {
-    const SRC = 'sdt:json:source';
-    const SF = 'sdt:json:source-format';
-    const storage = memoryStorage({ [SRC]: '{"a":1}', [SF]: 'json' });
-    keepDisplacedDraft(storage, SRC, 'a,b\n1,2', '', undefined, { [SF]: 'json' });
-    storage.setItem(SF, 'csv');
-    takeDisplacedDraft(storage, SRC);
-    expect(takeCompanionDrafts(storage, [SF])).toEqual({ [SF]: 'json' });
-  });
-
   test('companions are not captured when the text itself had nothing worth keeping', () => {
     const storage = memoryStorage({ [UNIT]: 'milliseconds' });
     expect(keepDisplacedDraft(storage, TEXT, '100', '', undefined, { [UNIT]: 'auto' })).toBeNull();

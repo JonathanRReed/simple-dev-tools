@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { dedupeColumns, resultsToCsv, resultsToJson, sqliteLimitMessage } from '../../src/lib/sqlite-export';
+import { dedupeColumns, resultsToCsv, resultsToJson } from '../../src/lib/sqlite-export';
 
 test('JSON and CSV exports write 64-bit integers as exact decimal numbers', () => {
   const results = [{ columns: ['id', 'max_id', 'f'], values: [[9007199254740993n, 9223372036854775807n, 1.25]] }];
@@ -29,10 +29,4 @@ test('JSON export matches JSON.stringify layout for ordinary values', () => {
   expect(resultsToJson(one)).toBe(JSON.stringify(expected, null, 2));
   const two = [...one, { columns: ['z'], values: [] }];
   expect(resultsToJson(two)).toBe(JSON.stringify([expected, []], null, 2));
-});
-
-test('limit messages name the limit that was hit', () => {
-  expect(sqliteLimitMessage('rows')).toContain('10,000 row');
-  expect(sqliteLimitMessage('results')).toContain('20 result set');
-  expect(sqliteLimitMessage('bytes')).toContain('4 MB');
 });

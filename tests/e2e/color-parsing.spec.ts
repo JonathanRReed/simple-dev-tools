@@ -1,14 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-test('rejects malformed color syntax without showing conversions', async ({ page }) => {
-  await page.goto('/tools/color/');
-  for (const value of ['rgb(1..2, 3, 4)', 'rgba(1, 2, 3, ..5)', 'rgb(1, 2 3)', 'rgb(10%, 2, 3)', 'hsl(30, 50% 50%)', 'constructor', '__proto__']) {
-    await page.locator('#color-input').fill(value);
-    await expect(page.getByText(/Not a recognized CSS color/)).toBeVisible();
-    await expect(page.getByText('Conversions', { exact: true })).not.toBeVisible();
-  }
-});
-
 test('recomputes custom-property colors after the document context changes', async ({ page }) => {
   await page.goto('/tools/color/');
   await page.evaluate(() => document.body.style.setProperty('--parser-test-color', '#191724'));

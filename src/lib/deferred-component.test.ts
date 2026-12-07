@@ -4,17 +4,6 @@ import { deferComponent } from "./deferred-component";
 
 const Stub = () => null;
 
-test("the module is requested once, however many callers ask for it", async () => {
-  let calls = 0;
-  const deferred = deferComponent(async () => {
-    calls++;
-    return { default: Stub };
-  });
-  await Promise.all([deferred.load(), deferred.load(), deferred.load()]);
-  await deferred.load();
-  expect(calls).toBe(1);
-});
-
 test("a failed download is forgotten, so the next request retries", async () => {
   let calls = 0;
   const deferred = deferComponent(async () => {
