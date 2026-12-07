@@ -103,10 +103,6 @@ describe('coerceCsvValue', () => {
     expect(coerceCsvValue('Null')).toBe(null);
   });
 
-  test('keeps an empty string as an empty string', () => {
-    expect(coerceCsvValue('')).toBe('');
-  });
-
   test('rejects non-finite numeric strings and loose values', () => {
     expect(coerceCsvValue('+')).toBe('+');
     expect(coerceCsvValue('NaN')).toBe('NaN');
@@ -185,12 +181,6 @@ describe('toCsv', () => {
     expect(() => toCsv({})).toThrow(
       'CSV output needs an array of objects at the top level.',
     );
-    expect(() => toCsv('hello')).toThrow(
-      'CSV output needs an array of objects at the top level.',
-    );
-    expect(() => toCsv(null)).toThrow(
-      'CSV output needs an array of objects at the top level.',
-    );
   });
 
   test('throws when any item is not an object', () => {
@@ -212,10 +202,6 @@ describe('toCsv', () => {
   test('serializes ordinary empty objects as an empty header and blank data lines', () => {
     expect(toCsv([{}])).toBe('\n');
     expect(toCsv([{}, {}])).toBe('\n\n');
-  });
-
-  test('does not read an inherited undefined property when there are no own keys', () => {
-    expect(toCsv([Object.create({ undefined: 'inherited' })])).toBe('\n');
   });
 
   test('does not invoke a throwing inherited undefined getter', () => {

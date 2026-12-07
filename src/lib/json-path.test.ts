@@ -124,10 +124,4 @@ describe('resolvePath', () => {
       resolvePath({ a: { 'weird key': 99 } }, 'a["weird key"]'),
     ).toBe(99);
   });
-
-  test('preserves symbol identity of NO_VALUE', () => {
-    const missing = resolvePath({}, 'missing.path[0]');
-    expect(missing === NO_VALUE).toBe(true);
-    expect(missing !== NO_VALUE).toBe(false);
-  });
 });

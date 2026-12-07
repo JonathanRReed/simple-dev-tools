@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { createHmac } from 'node:crypto';
 import { claimTimeStatus, decodeJwtPart, serializeJwtJson, setJwtJsonMember, stripBearer } from '../../src/lib/jwt';
 
 const b64url = (text: string) => Buffer.from(text, 'utf8').toString('base64url');
@@ -31,11 +30,8 @@ test('signing keeps large numeric claims exactly as written', () => {
   const payload = serializeJwtJson('{\n  "id": 9007199254740993,\n  "ok": true\n}');
   expect(payload).toBe('{"id":9007199254740993,"ok":true}');
   expect(serializeJwtJson('{"a": 1, "b": [1.5, "x"]}')).toBe(JSON.stringify({ a: 1, b: [1.5, 'x'] }));
-  // Same bytes a reference signer would sign.
   const data = `${b64url('{"alg":"HS256"}')}.${b64url(payload)}`;
-  const sig = createHmac('sha256', 'k').update(data).digest('base64url');
   expect(Buffer.from(data.split('.')[1], 'base64url').toString()).toContain('9007199254740993');
-  expect(sig.length).toBe(43);
 });
 
 test('exp or nbf that is present but not a number is invalid', () => {

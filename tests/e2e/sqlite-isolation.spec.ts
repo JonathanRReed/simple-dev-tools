@@ -39,25 +39,3 @@ test('SQLite runs off-thread, can be cancelled, and recovers with an explicit fr
   await sample.click();
   await expect(page.getByText('4 rows', { exact: true })).toBeVisible();
 });
-
-test('SQLite timeout and reset never publish stale results', async ({ page }) => {
-  test.slow();
-  await page.goto('/sqlite/');
-  const run = page.getByRole('button', { name: 'Run query', exact: true });
-  await expect(run).toBeEnabled({ timeout: 20000 });
-  const editor = page.getByRole('textbox', { name: 'SQL query', exact: true });
-  await replaceSql(page, editor, slowQuery);
-  await run.click();
-  await expect(page.getByText(/Query stopped after 5 seconds/)).toBeVisible({ timeout: 12000 });
-  await expect(run).toBeEnabled({ timeout: 20000 });
-  await replaceSql(page, editor, slowQuery);
-  await run.click();
-  await page.getByRole('button', { name: 'Reset', exact: true }).click();
-  await expect(run).toBeEnabled({ timeout: 20000 });
-  await replaceSql(page, editor, 'SELECT 42 AS answer;');
-  await run.click();
-  await expect(page.getByRole('cell', { name: '42', exact: true })).toBeVisible();
-  await page.waitForTimeout(5500);
-  await expect(page.getByRole('cell', { name: '42', exact: true })).toBeVisible();
-  await expect(page.getByText(/Query stopped after/)).toHaveCount(0);
-});

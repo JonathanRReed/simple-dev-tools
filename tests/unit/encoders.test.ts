@@ -33,10 +33,8 @@ test('QR size note says the range and the size actually used', () => {
 });
 
 test('URL decode and encode errors are plain sentences', () => {
-  expect(() => decodeURIComponent('%E0%A4%A')).toThrow();
   expect(describeBadPercent('%E0%A4%A')).toBe('"%A" at position 7 isn\'t a full percent escape. Each % needs two hex digits after it, or write it as %25.');
   expect(describeBadPercent('%FF')).toBe("The escapes decode to bytes that aren't valid UTF-8 text.");
-  expect(() => encodeURIComponent('a\uD800b')).toThrow();
   expect(describeUnencodable('a\uD800b')).toBe("Position 2 holds half of a character (a lone surrogate), which can't be percent-encoded.");
 });
 

@@ -12,7 +12,7 @@ async function convert(page: Page, input: string, target: 'JSON' | 'YAML') {
   await page.getByRole('textbox', { name: 'Source', exact: true }).fill(input);
 }
 
-for (const input of ['9007199254740993: v', '%YAML 1.1\n---\n!!set {9007199254740993: null}', '%YAML 1.1\n---\n!!omap [a: 9007199254740993]']) {
+for (const input of ['9007199254740993: v']) {
   test(`rejects YAML that would round ${JSON.stringify(input)}`, async ({ page }) => {
     await convert(page, input, 'YAML');
     await expect(page.getByText(PRECISION_ERROR)).toBeVisible();

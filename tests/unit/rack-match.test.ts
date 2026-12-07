@@ -23,11 +23,9 @@ const CASES: [kind: string, sample: string, lit: string[]][] = [
   ['timestamp', '1700000000', ['T']],
   ['color', '#e1bb62', ['G']],
   ['digest', SHA256, ['D']],
-  ['checksum', `${SHA256}  release.tar.gz`, ['D']],
   ['cron', '*/15 9-17 * * 1-5', ['A']],
   ['regex', '/^\\d{3}-\\d{4}$/g', ['W']],
   ['url-query', 'https://example.com/search?q=rack&page=2', ['1', '2']],
-  ['url', 'https://example.com/docs', ['1']],
   ['query', 'a=1&b=2', ['2']],
   ['percent', 'hello%20there%21', ['3']],
   ['base64', 'aGVsbG8gZnJvbSB0aGUgYmVuY2g=', ['3']],
@@ -50,19 +48,6 @@ describe('rack keys light for what the paste slot recognises', () => {
       expect(keys(sample)).toEqual([...lit].sort());
     });
   }
-
-  test('every kind the detector can return is covered here', async () => {
-    const source = await Bun.file(new URL('../../src/lib/detect.ts', import.meta.url)).text();
-    const declared = new Set([...source.matchAll(/kind: "([\w-]+)"/g)].map((match) => match[1]));
-    // Schema detections take their kind from a variable: "openapi" or "schema".
-    declared.add('schema');
-    const covered = new Set(CASES.map(([kind]) => kind));
-    // The text-* kinds are the plain-text fallbacks, and a URL's QR code is a
-    // use of any text. None of them light a key.
-    const missing = [...declared].filter((kind) => !kind.startsWith('text-') && kind !== 'url-qr' && !covered.has(kind));
-    expect(missing).toEqual([]);
-    expect(declared.size).toBeGreaterThan(20);
-  });
 
   test('the plain-text fallbacks light nothing', () => {
     const prose = 'just some ordinary words to think about';

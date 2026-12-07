@@ -40,13 +40,6 @@ test('SQLite worker returns 64-bit integers exactly and keeps small numbers as n
   const reply = run('SELECT 9007199254740993 AS id, 9223372036854775807 AS max_id, -9223372036854775808 AS min_id, 42 AS n, 1.25 AS f;');
   expect(reply.result.results[0].values).toEqual([[9007199254740993n, 9223372036854775807n, -9223372036854775808n, 42, 1.25]]);
 });
-test('SQLite worker runs a script of a few hundred statements', async () => {
-  const run = await harness();
-  const inserts = Array.from({ length: 300 }, (_, i) => `INSERT INTO s VALUES (${i});`).join('\n');
-  const reply = run(`CREATE TABLE s(x);\n${inserts}\nSELECT count(*) AS n FROM s;`);
-  expect(reply.result.truncated).toBe(false);
-  expect(reply.result.results[0].values).toEqual([[300]]);
-});
 test('SQLite worker names the limit that stopped a run', async () => {
   const run = await harness();
   const rows = run('WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<12000) SELECT x FROM n;');

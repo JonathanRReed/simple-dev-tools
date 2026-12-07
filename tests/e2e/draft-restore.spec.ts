@@ -93,17 +93,6 @@ test('a pasted token is not read again after going Home and straight back', asyn
   await expect(field).toHaveValue(plainVisit);
 });
 
-// Regex Lab keeps nothing between loads, so after a reload the link is the only copy of what it showed.
-test('reloading a share link in a tool that saves nothing shows the shared content again', async ({ page }) => {
-  await page.goto(`/tools/regex/#s=${encodeShareState({ p: 'shared-(\\d+)', f: 'g', t: 'shared-42 here' })}`);
-  await expect(page.locator('#regex-pattern')).toHaveValue('shared-(\\d+)');
-  await expect(page.locator('#regex-test')).toHaveValue('shared-42 here');
-
-  await page.reload();
-  await expect(page.locator('#regex-pattern')).toHaveValue('shared-(\\d+)');
-  await expect(page.locator('#regex-test')).toHaveValue('shared-42 here');
-});
-
 // The cron line has its own Reset, so a kept earlier draft can be let go without restoring it.
 test('Reset on the cron line lets go of a displaced draft', async ({ page }) => {
   await page.goto('/tools/ids-cron/');

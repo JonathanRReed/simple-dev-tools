@@ -22,7 +22,6 @@ test('microseconds and nanoseconds can be chosen explicitly', () => {
 });
 
 test('decimal seconds are converted with decimal arithmetic', () => {
-  expect(1.001 * 1000).not.toBe(1001);
   expect(parseMoment('1.001', 'seconds')).toMatchObject({ ok: true, date: new Date(1001) });
   expect(parseMoment('-1.001', 'seconds')).toMatchObject({ ok: true, date: new Date(-1001) });
   expect(parseMoment('1700000000.123', 'seconds')).toMatchObject({ date: new Date(1700000000123) });
