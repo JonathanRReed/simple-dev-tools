@@ -57,7 +57,6 @@ function rowsFromDetections(items: Detection[]): Row[] {
   return rows;
 }
 
-/** Match a short, single-line query against tool names, families and tags. */
 function searchTools(query: string): ToolMeta[] {
   const q = query.trim().toLowerCase();
   if (q.length < 2 || q.length > 40 || q.includes('\n')) return [];

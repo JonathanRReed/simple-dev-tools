@@ -44,7 +44,6 @@ export function CommandMenuProvider({ children }: { children: React.ReactNode })
   // without the download competing with the page's own work.
   React.useEffect(() => whenIdle(() => void palette.load()), []);
 
-  // Move to prev/next tool in the flat toolPages order.
   const step = React.useCallback(
     (delta: number) => {
       const idx = toolPages.findIndex((t) => normalizeHref(t.href) === normalizeHref(pathname ?? ""));
@@ -57,13 +56,11 @@ export function CommandMenuProvider({ children }: { children: React.ReactNode })
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      // Cmd/Ctrl+K toggles the palette from anywhere.
       if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         toggle();
         return;
       }
-      // The rest are single-character shortcuts, which can be switched off.
       if (!shortcutsOn) return;
       if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "/" || e.key === "?") {

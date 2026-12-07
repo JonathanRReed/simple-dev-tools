@@ -94,11 +94,9 @@ export default function IDsCronTool() {
   const [tab, setTab] = useStoredState(LS_TAB, "ids");
   const [cron, setCron, clearCron, loadCron] = useStoredState(LS_EXPR, DEFAULT_CRON);
 
-  // IDs tab state
   const [uuid, setUuid] = useState<string>("");
   const [ulidValue, setUlidValue] = useState<string>("");
 
-  // Bulk generation state
   const [bulkKind, setBulkKind] = useState<GenKind>("uuid");
   // Stored as a raw string so the field can be cleared while editing; the value
   // is parsed and clamped to 1..50 only at generate time.
@@ -183,7 +181,6 @@ export default function IDsCronTool() {
     setBulkGenKind(bulkKind);
   }
 
-  // Cron tab state
   const cronDesc = useMemo(() => {
     try {
       return { ok: true as const, text: describeCron(cron) };
@@ -299,11 +296,9 @@ export default function IDsCronTool() {
           <TabsTrigger value="cron">Cron</TabsTrigger>
         </TabsList>
 
-        {/* IDs tab */}
         <TabsContent value="ids">
           <div className="flex flex-col gap-6">
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              {/* UUID */}
               <div className="flex flex-col gap-3">
                 <Field
                   label="UUID v4"
@@ -340,7 +335,6 @@ export default function IDsCronTool() {
                 ) : null}
               </div>
 
-              {/* ULID */}
               <div className="flex flex-col gap-3">
                 <Field
                   label="ULID"
@@ -396,7 +390,6 @@ export default function IDsCronTool() {
               </div>
             </div>
 
-            {/* Bulk generation */}
             <div className="flex flex-col gap-3 border-t border-border pt-6">
               <div className="flex flex-wrap items-end gap-3">
                 <Field label="Bulk type" htmlFor="bulk-kind" className="w-40">
@@ -445,7 +438,6 @@ export default function IDsCronTool() {
           </div>
         </TabsContent>
 
-        {/* Cron tab */}
         <TabsContent value="cron">
           <div className="flex w-full flex-col gap-4">
             <Field

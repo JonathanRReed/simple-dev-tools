@@ -24,7 +24,6 @@ export function useModKey(): "⌘" | "Ctrl" {
   );
 }
 
-/** Rewrite a displayed combo such as "⌘ ↵" for the current platform. */
 export function formatKeys(keys: string, mod: "⌘" | "Ctrl"): string {
   return mod === "⌘" ? keys : keys.replace(/⌘/g, "Ctrl");
 }

@@ -8,10 +8,6 @@ type PageSectionProps = {
   className?: string;
 };
 
-/**
- * A prose section on the long-form pages (About, Contact, Privacy): a
- * hairline, an expanded-face h2, and a muted body at a readable measure.
- */
 export default function PageSection({ title, children, className }: PageSectionProps) {
   return (
     <section className={cn("flex flex-col gap-3 border-t border-border pt-7", className)}>

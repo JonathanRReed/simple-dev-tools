@@ -22,7 +22,6 @@ type Mode = "text" | "file";
 type Algorithm = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
 
 const ALGORITHMS: Algorithm[] = ["SHA-1", "SHA-256", "SHA-384", "SHA-512"];
-/** Which algorithm a hex digest of this length came from. */
 const BY_HEX_LENGTH: Record<number, Algorithm> = { 40: "SHA-1", 64: "SHA-256", 96: "SHA-384", 128: "SHA-512" };
 const MD5_HEX_LENGTH = 32;
 const EXPECTED_HINT = "Spaces are ignored. Match is case-insensitive. A sha256sum line works too.";

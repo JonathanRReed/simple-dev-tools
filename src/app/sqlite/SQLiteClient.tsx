@@ -55,7 +55,6 @@ const CodeEditor = dynamic(() => import("@/components/tool/CodeEditor"), {
 
 type ResultSet = SqliteResultSet;
 
-/** Render a SQLite cell value, handling NULL, BLOB (Uint8Array), number, string. */
 function renderCell(cell: unknown): React.ReactNode {
   if (cell === null || cell === undefined) {
     return <span className="text-muted-foreground italic">NULL</span>;

@@ -20,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { ResultPanel } from "@/components/ui/result-panel";
 
-// --- PEM/JWK helpers for RS/ES ---
 function stripPem(pem: string): string {
   return pem.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
 }
@@ -73,7 +72,6 @@ async function importEcJwkPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
 }
 
 async function importPublicKeyForAlg(alg: string, keyText: string): Promise<CryptoKey> {
-  // Try JSON first
   try {
     const jwk = JSON.parse(keyText);
     if (typeof jwk === "object" && jwk) {
@@ -81,7 +79,6 @@ async function importPublicKeyForAlg(alg: string, keyText: string): Promise<Cryp
       if (alg === "ES256") return importEcJwkPublicKey(jwk);
     }
   } catch {}
-  // Fallback to PEM (SPKI)
   if (/BEGIN PUBLIC KEY/.test(keyText)) {
     if (alg === "RS256") return importRsaSpkiPublicKey(keyText);
     if (alg === "ES256") return importEcSpkiPublicKey(keyText);
@@ -89,7 +86,6 @@ async function importPublicKeyForAlg(alg: string, keyText: string): Promise<Cryp
   throw new Error("Provide a valid public key as JWK JSON or SPKI PEM (-----BEGIN PUBLIC KEY-----)");
 }
 
-// --- Crypto helpers ---
 async function sha(alg: "SHA-256" | "SHA-512", data: string) {
   const buf = await crypto.subtle.digest(alg, te.encode(data));
   const bytes = new Uint8Array(buf);
@@ -144,7 +140,6 @@ async function verifyES256(jwt: string, publicKeyText: string) {
   return { ok } as { ok: boolean } & Record<string, string>;
 }
 
-// --- JWT signing helpers ---
 type JwtSignAlg = "HS256" | "RS256" | "ES256";
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -196,7 +191,6 @@ async function importEcJwkPrivateKey(jwk: JsonWebKey): Promise<CryptoKey> {
 }
 
 async function importPrivateKeyForAlg(alg: JwtSignAlg, keyText: string): Promise<CryptoKey> {
-  // Try JSON first
   try {
     const jwk = JSON.parse(keyText) as JsonWebKey;
     if (typeof jwk === "object" && jwk) {
@@ -204,7 +198,6 @@ async function importPrivateKeyForAlg(alg: JwtSignAlg, keyText: string): Promise
       if (alg === "ES256") return importEcJwkPrivateKey(jwk);
     }
   } catch {}
-  // Fallback to PEM (PKCS#8)
   if (/BEGIN PRIVATE KEY/.test(keyText)) {
     if (alg === "RS256") return importRsaPkcs8PrivateKey(keyText);
     if (alg === "ES256") return importEcPkcs8PrivateKey(keyText);
@@ -257,7 +250,6 @@ async function signJWT(
   return { jwt: `${data}.${sigB64}`, signatureSize: size };
 }
 
-// --- JWT helpers ---
 const decodePart = decodeJwtPart;
 
 // Pure: format a unix-seconds timestamp as a relative delta vs now, e.g.
@@ -308,7 +300,6 @@ export default function SecurityTokensClient() {
     return () => window.clearInterval(interval);
   }, []);
 
-  // JWT state
   const [jwt, setJwt] = useState<string>(DEFAULT_JWT);
   const [secret, setSecret] = useState<string>(DEFAULT_SECRET);
   const [publicKey, setPublicKey] = useState<string>("");
@@ -325,7 +316,6 @@ export default function SecurityTokensClient() {
     }
   }, []);
 
-  // Auto-decode header/payload live as the token changes.
   const decoded = useMemo(() => {
     const trimmed = stripBearer(jwt);
     if (!trimmed) {
@@ -443,12 +433,10 @@ export default function SecurityTokensClient() {
     setVerifyState({ checked: false });
   }
 
-  // Hash state
   const [hashInput, setHashInput] = useState<string>("Hello, world!");
   const [hashAlg, setHashAlg] = useState<"SHA-256" | "SHA-512">("SHA-256");
   const [hashOut, setHashOut] = useState<{ hex: string; b64url: string } | null>(null);
 
-  // Clear stale output when the input or algorithm changes.
   useEffect(() => {
     setHashOut(null);
   }, [hashInput, hashAlg]);
@@ -472,14 +460,12 @@ export default function SecurityTokensClient() {
     setHashOut(res);
   }
 
-  // HMAC state
   const [hmacInput, setHmacInput] = useState<string>("message");
   const [hmacSecret, setHmacSecret] = useState<string>("secret");
   const [hmacAlg, setHmacAlg] = useState<"SHA-256" | "SHA-512">("SHA-256");
   const [hmacOut, setHmacOut] = useState<{ hex: string; b64url: string } | null>(null);
   const [hmacError, setHmacError] = useState<string | null>(null);
 
-  // Clear stale output when the message, secret, or algorithm changes.
   useEffect(() => {
     setHmacOut(null);
     setHmacError(null);
@@ -529,7 +515,6 @@ export default function SecurityTokensClient() {
     }
   }
 
-  // --- Sign & build state ---
   function getNowSeconds() {
     return Math.floor(Date.now() / 1000);
   }
@@ -594,7 +579,6 @@ export default function SecurityTokensClient() {
     }
   }, [signPayload]);
 
-  // Clear stale output when inputs change.
   useEffect(() => {
     setSignResult(null);
     setSignMeta(null);
@@ -739,7 +723,6 @@ export default function SecurityTokensClient() {
           <TabsTrigger value="hmac">HMAC</TabsTrigger>
         </TabsList>
 
-        {/* JWT */}
         <TabsContent value="jwt">
           <ToolShell
             label="Decode and verify a token"
@@ -934,7 +917,6 @@ export default function SecurityTokensClient() {
           </ToolShell>
         </TabsContent>
 
-        {/* Sign & build */}
         <TabsContent value="sign">
           <ToolShell
             label="Build and sign a token"
@@ -1121,7 +1103,6 @@ export default function SecurityTokensClient() {
           </ToolShell>
         </TabsContent>
 
-        {/* Hash */}
         <TabsContent value="hash">
           <ToolShell
             label="Digest"
@@ -1183,7 +1164,6 @@ export default function SecurityTokensClient() {
           </ToolShell>
         </TabsContent>
 
-        {/* HMAC */}
         <TabsContent value="hmac">
           <ToolShell
             label="HMAC"

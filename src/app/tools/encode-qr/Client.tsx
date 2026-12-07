@@ -30,14 +30,12 @@ const QR_MARGIN_MIN = 0;
 const QR_MARGIN_MAX = 8;
 const QR_MARGIN_DEFAULT = 2;
 
-/** Parse + clamp the quiet-zone margin; falls back to the default on NaN. */
 function clampQrMargin(raw: string): number {
   const n = parseInt(raw, 10);
   if (!Number.isFinite(n)) return QR_MARGIN_DEFAULT;
   return Math.min(QR_MARGIN_MAX, Math.max(QR_MARGIN_MIN, n));
 }
 
-/** Returns the trimmed text as a valid http(s) URL, or null. */
 function asHttpUrl(text: string): string | null {
   const trimmed = text.trim();
   if (trimmed === "") return null;
@@ -92,7 +90,6 @@ const READONLY_TEXTAREA =
 export default function EncodeQR() {
   const [tab, setTab] = useState<"url" | "base64" | "qr">("url");
 
-  // ── URL encode/decode ────────────────────────────────────────────────
   const [urlInput, setUrlInput] = useState<string>(
     "https://example.com/?q=hello world&x=1+2"
   );
@@ -114,7 +111,6 @@ export default function EncodeQR() {
     setUrlMode((m) => (m === "encode" ? "decode" : "encode"));
   }
 
-  // ── Base64 ───────────────────────────────────────────────────────────
   const [b64Input, setB64Input] = useState<string>("Hello, world");
   const [b64Mode, setB64Mode] = useState<EncodeMode>("encode");
   const [b64UrlSafe, setB64UrlSafe] = useState<boolean>(false);
@@ -138,7 +134,6 @@ export default function EncodeQR() {
     setB64Mode((m) => (m === "encode" ? "decode" : "encode"));
   }
 
-  // ── QR ───────────────────────────────────────────────────────────────
   const [qrText, setQrText] = useState<string>("https://example.com");
   // Kept as a string so the field allows free typing (e.g. clearing to retype
   // "512"); the effective size is clamped only at generation / on blur.
@@ -191,7 +186,6 @@ export default function EncodeQR() {
   const qrOverCapacity = !qrFitResult.fits;
   const qrCapacityHint = qrCapacityText(qrBytes, qrEcc, qrFitResult);
 
-  // Open-URL convenience: a valid http(s) destination for the current text.
   const qrUrl = useMemo(() => asHttpUrl(qrText), [qrText]);
 
   const generateQR = useCallback(async () => {
@@ -355,7 +349,6 @@ export default function EncodeQR() {
           <TabsTrigger value="qr">QR</TabsTrigger>
         </TabsList>
 
-        {/* ── URL ────────────────────────────────────────────────────── */}
         <TabsContent value="url">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="flex border border-border rounded-lg">
@@ -431,7 +424,6 @@ export default function EncodeQR() {
           )}
         </TabsContent>
 
-        {/* ── Base64 ─────────────────────────────────────────────────── */}
         <TabsContent value="base64">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="flex border border-border rounded-lg">
@@ -511,7 +503,6 @@ export default function EncodeQR() {
           )}
         </TabsContent>
 
-        {/* ── QR ─────────────────────────────────────────────────────── */}
         <TabsContent value="qr">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.55fr)_minmax(0,0.45fr)]">
             <div className="flex flex-col gap-4">

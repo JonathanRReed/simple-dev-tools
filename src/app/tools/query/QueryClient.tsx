@@ -52,7 +52,6 @@ function newId(): string {
   return `row-${fallbackIdCounter}`;
 }
 
-/** Recompute the visible input strings for a row after the display/spacing toggle changes. */
 function refreshDisplay(row: Row, showDecoded: boolean, spacePlus: boolean): Row {
   return {
     ...row,
@@ -92,7 +91,6 @@ export default function QueryClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Parse the source input into rows and a base URL whenever the source changes.
   useEffect(() => {
     if (skipParseRef.current) {
       skipParseRef.current = false;
@@ -104,12 +102,10 @@ export default function QueryClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input]);
 
-  // When the display toggle or spacing changes, refresh the visible cell values.
   useEffect(() => {
     setRows((prev) => prev.map((row) => refreshDisplay(row, showDecoded, spacePlus)));
   }, [showDecoded, spacePlus]);
 
-  /** Serialize rows back into the canonical source string. */
   const serializeRows = useCallback(
     (next: Row[], sp: boolean = spacePlus): string =>
       next
@@ -136,7 +132,6 @@ export default function QueryClient() {
     [rows, serializeRows, setInput]
   );
 
-  /** Apply a row-list change and mirror it into the persisted/shared source. */
   const commitRows = useCallback(
     (next: Row[]) => {
       setRows(next);

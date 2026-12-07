@@ -12,7 +12,6 @@ export type PageHeaderProps = {
   leading?: ReactNode;
   /** The page's single <h1>. */
   title: ReactNode;
-  /** Lede paragraphs rendered under the title. */
   children?: ReactNode;
   className?: string;
 };

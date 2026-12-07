@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 
 export interface FileDropProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "onDrop" | "children"> {
-  /** Called with the file's text content once a dropped file is read. */
   onFileText: (text: string, file: File) => void;
   /** Restrict accepted files (e.g. ".json,.yaml,.yml,text/csv"). */
   accept?: string;

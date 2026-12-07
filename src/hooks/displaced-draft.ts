@@ -83,7 +83,6 @@ export function dropDisplacedDraft(storage: DraftStorage, key: string, companion
   for (const companion of companionKeys) storage.removeItem(previousDraftKey(companion));
 }
 
-/** Move each companion's set-aside value back under its key. Returns what came back. */
 export function takeCompanionDrafts(storage: DraftStorage, companionKeys: string[]): Record<string, string> {
   const back: Record<string, string> = {};
   for (const companion of companionKeys) {
@@ -96,7 +95,6 @@ export function takeCompanionDrafts(storage: DraftStorage, companionKeys: string
   return back;
 }
 
-/** Move the set-aside draft back under `key`. Returns it, or null if there is none. */
 export function takeDisplacedDraft(storage: DraftStorage, key: string): string | null {
   const previous = storage.getItem(previousDraftKey(key));
   if (previous === null) return null;
@@ -120,7 +118,6 @@ function withdraw(key: string) {
   if (restorers.delete(key)) notify();
 }
 
-/** Put back every draft on offer on this page. */
 export function restoreDisplacedDrafts(): void {
   // Each restore removes its own entry; a Map allows that while iterating.
   for (const restore of restorers.values()) restore();

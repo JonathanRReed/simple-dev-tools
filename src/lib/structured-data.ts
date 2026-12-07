@@ -48,7 +48,6 @@ export const siteJsonLd: Graph = {
   ],
 };
 
-/** The catalog, for the home page. */
 export const toolListJsonLd: WithContext<ItemList> = {
   "@context": "https://schema.org",
   "@type": "ItemList",
@@ -62,7 +61,6 @@ export const toolListJsonLd: WithContext<ItemList> = {
   })),
 };
 
-/** One tool, for that tool's own page. */
 export function toolJsonLd(tool: ToolMeta): WithContext<WebApplication> {
   return {
     "@context": "https://schema.org",

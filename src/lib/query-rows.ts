@@ -1,5 +1,3 @@
-/** Pure parsing and building for the Querystring editor. */
-
 export type QueryRow = {
   id: string;
   key: string;
@@ -23,7 +21,6 @@ export function encodeForm(value: string, spacePlus: boolean): string {
   return spacePlus ? encoded.replace(/%20/g, "+") : encoded;
 }
 
-/** Try to decode a raw, encoded cell value back to its decoded form. */
 export function tryDecode(raw: string, spacePlus: boolean): { ok: true; value: string } | { ok: false } {
   const prepared = spacePlus ? raw.replace(/\+/g, " ") : raw;
   try {
@@ -105,7 +102,6 @@ export function extractQuery(input: string): { base: string; query: string } {
   return { base: "", query: trimmed };
 }
 
-/** Text shown in a cell's input for the current display mode. */
 export function cellInput(decoded: string, raw: string | null, showDecoded: boolean, spacePlus: boolean): string {
   if (showDecoded) return decoded;
   return raw ?? encodeForm(decoded, spacePlus);
@@ -147,7 +143,6 @@ export function pairText(row: QueryRow, spacePlus: boolean): string {
   return `${key}=${row.valueRaw ?? encodeForm(row.value, spacePlus)}`;
 }
 
-/** Build the re-encoded output from the current rows and options. */
 export function buildOutput(rows: QueryRow[], mode: OutputMode, baseUrl: string, spacePlus: boolean): string {
   const pairs = rows.map((row) => pairText(row, spacePlus)).join("&");
 

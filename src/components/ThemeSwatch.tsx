@@ -6,7 +6,6 @@ type ThemeSwatchProps = {
   className?: string;
 };
 
-/** A theme drawn as a tiny instrument: its body color with two key colors. */
 export default function ThemeSwatch({ colors, className }: ThemeSwatchProps) {
   return (
     <span

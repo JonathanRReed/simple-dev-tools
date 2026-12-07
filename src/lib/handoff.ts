@@ -182,7 +182,6 @@ export function handoffIsInMemory(): boolean {
 
 const PROBE_KEY = "sdt:handoff-probe";
 
-/** Whether this browser lets the handoff use sessionStorage at all. */
 export function canStashHandoff(): boolean {
   try {
     window.sessionStorage.setItem(PROBE_KEY, "1");

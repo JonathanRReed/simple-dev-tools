@@ -24,7 +24,6 @@ import type { HandoffParams } from "@/lib/handoff";
 import { appThemes } from "@/lib/themes";
 import { getToolPage, toolCatalog, toolGroups, trustPages, type ToolMeta } from "@/lib/site";
 
-// Keyword aliases so typing "data", "feedback", etc. finds the right page.
 const PAGE_KEYWORDS: Record<string, string[]> = {
   "/about/": ["team", "author", "who", "maintainer"],
   "/contact/": ["email", "support", "feedback", "bug"],
@@ -75,7 +74,6 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
     [setOpen, openTool]
   );
 
-  // Reset the query each time the palette opens.
   React.useEffect(() => {
     if (open) {
       setQuery("");

@@ -7,16 +7,13 @@ import { cn } from "@/lib/utils";
 
 export interface VirtualListProps<T> {
   items: T[];
-  /** Rendered for each visible row. */
   children: (item: T, index: number) => ReactNode;
   /** Starting guess for a row's height; real heights are measured after mount. */
   estimateSize?: number;
-  /** Height of the scroll viewport. */
   height?: number;
   /** Rows rendered beyond the viewport on each side. */
   overscan?: number;
   className?: string;
-  /** Accessible name for the scroll region. */
   ariaLabel?: string;
 }
 

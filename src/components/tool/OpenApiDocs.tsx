@@ -51,7 +51,6 @@ function refName(ref: string): string {
   return parts[parts.length - 1] || ref;
 }
 
-/** A short, human-readable type label for a schema node. */
 function schemaLabel(schema: unknown, depth = 0): string {
   const s = asRecord(schema);
   if (!s || depth > 4) return "any";

@@ -76,7 +76,6 @@ function buildLineOptions(
   return { ignoreWhitespace, ignoreCase, timeout: 150, maxEditLength: 4000 };
 }
 
-/** "11 chars, 3 lines", with singular forms where they apply. */
 function describeSize(chars: number, lines: number): string {
   return `${chars} ${chars === 1 ? 'char' : 'chars'}, ${lines} ${lines === 1 ? 'line' : 'lines'}`;
 }
@@ -459,7 +458,6 @@ type UnifiedRow = {
   label: string;
 };
 
-/** Flatten the change chunks into one entry per rendered line. */
 function toUnifiedRows(changes: ChangeObject<string>[]): UnifiedRow[] {
   const rows: UnifiedRow[] = [];
   for (const c of changes) {

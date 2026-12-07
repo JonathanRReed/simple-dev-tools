@@ -116,8 +116,6 @@ export function decodeShareState(encoded: string): ShareParams | null {
   return null;
 }
 
-/* ---------- one read per arrival ---------- */
-
 /**
  * A share link stays in the address bar after it is read, so a reload, or a
  * Back press that lands on it again, would load it over what the visitor has
@@ -207,7 +205,6 @@ export function readShareParams(options: { oncePerArrival?: boolean } = {}): Sha
   return readHandoff();
 }
 
-/** Build the full shareable URL for the current page with these params. */
 export function buildShareUrl(params: ShareParams): string {
   const encoded = encodeShareState(params);
   const total = encoded.length + 3; // "#s="
