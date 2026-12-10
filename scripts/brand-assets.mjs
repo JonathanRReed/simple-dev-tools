@@ -4,7 +4,7 @@
 //
 // The mark is the `/` key (see src/components/BrandMark.tsx). In the app it is
 // an inline SVG that follows the active theme; favicons and the social card
-// cannot do that, so they are rendered here in the default (Art Deco) palette.
+// cannot do that, so they are rendered here in the default dark (Kiln) palette.
 // Rendering goes through the Chromium that Playwright already installs for the
 // e2e suite, so there is no extra image dependency.
 
@@ -18,17 +18,17 @@ const logoDir = new URL('simple_dev_tools_logo_assets/', publicDir);
 const fontDir = new URL('src/app/fonts/', root);
 
 const PALETTE = {
-  bench: '#020508',
-  panel: '#071018',
-  key: '#17263a',
-  keyLip: '#0b131d',
-  ink: '#f8f2e6',
-  muted: '#c8b89e',
-  brass: '#e1bb62',
-  brassLip: '#8a6f33',
-  line: 'rgba(248, 242, 230, 0.16)',
-  dot: 'rgba(248, 242, 230, 0.11)',
-  hues: ['#7fd4bd', '#e1bb62', '#b3adf2', '#f0dbb0', '#f0957f', '#6aa3cf'],
+  bench: '#1a1918',
+  panel: '#262624',
+  key: '#30302e',
+  keyLip: '#121110',
+  ink: '#f3f1ea',
+  muted: '#b5b2a8',
+  clay: '#d97757',
+  clayLip: '#7a3f2b',
+  line: 'rgba(243, 241, 234, 0.16)',
+  dot: 'rgba(243, 241, 234, 0.07)',
+  hues: ['#a9c58e', '#e8b864', '#bfaee8', '#e9a68c', '#ec968b', '#8db8e0'],
 };
 
 /** The keycap mark on a 32-unit grid. `inset` leaves room around it. */
@@ -37,8 +37,8 @@ function markSvg({ size, background = null, inset = 0 }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">
   ${background ? `<rect width="32" height="32" fill="${background}"/>` : ''}
   <g transform="translate(${inset} ${inset}) scale(${scale})">
-    <rect x="1" y="4" width="30" height="27" rx="7.5" fill="${PALETTE.brassLip}"/>
-    <rect x="1" y="1" width="30" height="26" rx="7.5" fill="${PALETTE.brass}"/>
+    <rect x="1" y="4" width="30" height="27" rx="7.5" fill="${PALETTE.clayLip}"/>
+    <rect x="1" y="1" width="30" height="26" rx="7.5" fill="${PALETTE.clay}"/>
     <path d="M19.6 6.8 12.4 21.2" fill="none" stroke="${PALETTE.bench}" stroke-width="4.2" stroke-linecap="round"/>
   </g>
 </svg>`;
@@ -84,7 +84,7 @@ const LEGENDS = ['1', '2', '3', '4', '5', 'Q', 'W', 'E', 'R', 'T', 'A', 'S', 'D'
 async function socialCardHtml() {
   const fonts = [
     await fontFace('archivo-latin-variable.woff2', 'Archivo', 'font-weight:100 900;'),
-    await fontFace('archivo-display-latin-800.woff2', 'Archivo Display', 'font-weight:800;'),
+    await fontFace('newsreader-latin-500.woff2', 'Newsreader', 'font-weight:500;'),
     await fontFace('atkinson-hyperlegible-mono-latin-variable.woff2', 'Atkinson Mono', 'font-weight:200 800;'),
   ].join('');
   const keys = TOOLS.map(
@@ -97,11 +97,12 @@ async function socialCardHtml() {
 ${fonts}
 *{box-sizing:border-box;margin:0}
 body{width:1200px;height:630px;background:${PALETTE.bench};color:${PALETTE.ink};font-family:Archivo,sans-serif;
-  background-image:radial-gradient(circle at 1px 1px,${PALETTE.dot} 1px,transparent 0);background-size:22px 22px;
+  background-image:radial-gradient(circle at 1px 1px,${PALETTE.dot} 1px,transparent 0);background-size:28px 28px;
   display:grid;grid-template-columns:520px 1fr;gap:44px;padding:64px 64px 60px;align-items:center}
-h1{font-family:'Archivo Display',sans-serif;font-size:51px;line-height:1.03;font-weight:800;letter-spacing:-0.022em}
+h1{font-family:Newsreader,Georgia,serif;font-size:58px;line-height:1.04;font-weight:500;letter-spacing:-0.018em}
+h1 u{text-decoration:none;background:linear-gradient(${PALETTE.clay},${PALETTE.clay}) 0 92%/94% 4px no-repeat}
 p{margin-top:26px;font-size:25px;line-height:1.42;color:${PALETTE.muted};max-width:440px}
-.brand{display:flex;align-items:center;gap:14px;margin-bottom:38px;font-family:'Archivo Display',sans-serif;font-size:23px;font-weight:800;letter-spacing:-0.01em}
+.brand{display:flex;align-items:center;gap:14px;margin-bottom:38px;font-family:Newsreader,Georgia,serif;font-size:27px;font-weight:500;letter-spacing:-0.01em}
 .brand svg{width:44px;height:44px}
 .rack{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 12px}
 .key{height:132px;border-radius:14px;background:${PALETTE.key};border:1px solid ${PALETTE.keyLip};
@@ -114,7 +115,7 @@ p{margin-top:26px;font-size:25px;line-height:1.42;color:${PALETTE.muted};max-wid
 </style></head><body>
 <div>
   <div class="brand">${markSvg({ size: 44 })}Simple Dev Tools</div>
-  <h1>Developer tools that stay in your browser.</h1>
+  <h1>Developer tools that stay in <u>your browser.</u></h1>
   <p>Fifteen tools that run on your machine. Nothing you paste is uploaded.</p>
 </div>
 <div class="rack">${keys}</div>

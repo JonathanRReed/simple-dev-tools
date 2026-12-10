@@ -146,7 +146,7 @@ const FileDrop = React.forwardRef<HTMLDivElement, FileDropProps>(
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="absolute right-2 top-2 z-0 inline-flex items-center gap-1 rounded-sm border border-border bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+          className="absolute right-2 top-2 z-10 inline-flex min-h-6 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <Upload className="size-3" aria-hidden="true" />
           {label}

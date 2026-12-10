@@ -14,6 +14,8 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ResultPanel } from "@/components/ui/result-panel";
+import { Highlighted } from "@/components/tool/Highlighted";
+import { HighlightField } from "@/components/tool/HighlightField";
 import { NO_VALUE, resolvePath } from "@/lib/json-path";
 import { readShareParams } from "@/lib/share";
 import { downloadFile } from "@/lib/download";
@@ -367,14 +369,16 @@ export default function JsonClient() {
               label="Import file"
               className="relative"
             >
-              <textarea
+              <HighlightField
                 id="json-source"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 spellCheck={false}
                 placeholder={`Paste ${sourceFormat.toUpperCase()} here…`}
-                className="min-h-[280px] w-full resize-y border border-input bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
-              />
+                className="min-h-[280px] resize-y"
+              >
+                {sourceFormat === "csv" ? source : <Highlighted text={source} language={sourceFormat} limit={60_000} />}
+              </HighlightField>
             </FileDrop>
           </Field>
 
@@ -473,7 +477,7 @@ export default function JsonClient() {
               </span>
             ) : (
               <pre className="whitespace-pre-wrap break-words font-mono text-sm text-foreground">
-                {output.text}
+                {targetFormat === "csv" ? output.text : <Highlighted text={output.text} language={targetFormat} />}
               </pre>
             )}
           </ResultPanel>
@@ -516,7 +520,7 @@ export default function JsonClient() {
               <Alert variant="error">{queryResult.message}</Alert>
             ) : (
               <pre className="whitespace-pre-wrap break-words font-mono text-sm text-foreground">
-                {queryResult.text}
+                <Highlighted text={queryResult.text} language="json" />
               </pre>
             )}
           </ResultPanel>

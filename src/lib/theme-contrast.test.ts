@@ -100,12 +100,13 @@ function optionalPalette(block: string, name: string): Rgb | null {
 }
 
 const THEMES = [
-  "art-deco", "blueprint", "main", "moon", "raycast", "paper", "dawn", "hi-vis",
+  "kiln", "clay", "art-deco", "blueprint", "main", "moon", "raycast", "paper", "dawn", "hi-vis",
 ] as const;
 
 /** Indicator LED colors, by scheme (see the `--led` declarations). */
 const LED_DARK = hexToRgb("#5ddc92");
 const LED_LIGHT: Record<string, Rgb> = {
+  clay: hexToRgb("#14804a"),
   dawn: hexToRgb("#14804a"),
   paper: hexToRgb("#14804a"),
   "hi-vis": hexToRgb("#0f6b3d"),

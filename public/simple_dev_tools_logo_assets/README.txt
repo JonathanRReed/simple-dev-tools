@@ -15,4 +15,4 @@ script and run:
 - Web manifest: site.webmanifest
 
 In the app itself the mark is an inline SVG (src/components/BrandMark.tsx) so it
-follows the active theme. These files are fixed to the default Art Deco palette.
+follows the active theme. These files are fixed to the default dark (Kiln) palette.

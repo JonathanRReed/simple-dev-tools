@@ -6,6 +6,7 @@ import { useRegexEvaluation } from "@/hooks/use-regex-evaluation";
 import { RotateCcw } from "lucide-react";
 
 import ToolShell from "@/components/tool/ToolShell";
+import { HighlightField } from "@/components/tool/HighlightField";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { ShareButton } from "@/components/ui/share-button";
@@ -317,15 +318,29 @@ function RegexLabInner() {
       {evaluation.pending && <p role="status" className="text-sm text-muted-foreground">Checking pattern…</p>}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Field label="Test String" htmlFor="regex-test">
-          <textarea
+          {/* Matches are marked right in the field. While a new result is
+              pending the marks step aside rather than sit on stale offsets. */}
+          <HighlightField
             id="regex-test"
-            className="flex min-h-[160px] w-full border border-input bg-background px-3 py-2 font-mono text-sm transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
+            className="min-h-[160px]"
             value={text}
             onChange={(e) => setText(e.target.value)}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
-          />
+          >
+            {error || evaluation.pending
+              ? text
+              : segments.map((seg, i) =>
+                  seg.matched ? (
+                    <mark key={i} className="rounded-[2px] bg-rp-gold/30 text-inherit shadow-[0_0_0_1px_color-mix(in_oklab,var(--rp-gold)_60%,transparent)]">
+                      {seg.text}
+                    </mark>
+                  ) : (
+                    <React.Fragment key={i}>{seg.text}</React.Fragment>
+                  )
+                )}
+          </HighlightField>
         </Field>
         <Field
           label="Replacement"

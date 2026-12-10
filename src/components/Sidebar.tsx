@@ -72,9 +72,11 @@ export default function AppSidebar() {
     return p === h || p.startsWith(`${h}/`);
   };
 
-  const renderRow = (tool: ToolMeta, { pinnable }: { pinnable: boolean }) => {
+  // Pinned and Recent are shortcuts. The current page is marked once, in its
+  // own family, so the sidebar never shows two "you are here" rows.
+  const renderRow = (tool: ToolMeta, { pinnable, shortcut = false }: { pinnable: boolean; shortcut?: boolean }) => {
     const Icon = getToolIcon(tool.icon);
-    const active = isActive(tool.href);
+    const active = !shortcut && isActive(tool.href);
     const pinnedNow = isPinned(tool.href);
     return (
       <SidebarMenuItem key={tool.href}>
@@ -108,6 +110,8 @@ export default function AppSidebar() {
   };
 
   const homeActive = isActive('/');
+  // Recent lists where you have been, so the page you are on is left out.
+  const otherRecentTools = recentTools.filter((tool) => !isActive(tool.href));
 
   return (
     <PrimitiveSidebar collapsible="icon" className="border-sidebar-border bg-sidebar text-sidebar-foreground">
@@ -155,18 +159,18 @@ export default function AppSidebar() {
                 <Pin className="mr-1.5 !size-3" aria-hidden="true" /> Pinned
               </SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>{pinnedTools.map((tool) => renderRow(tool, { pinnable: false }))}</SidebarMenu>
+                <SidebarMenu>{pinnedTools.map((tool) => renderRow(tool, { pinnable: false, shortcut: true }))}</SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
           ) : null}
 
-          {recentTools.length > 0 ? (
+          {otherRecentTools.length > 0 ? (
             <SidebarGroup className="pb-0 group-data-[collapsible=icon]:hidden">
               <SidebarGroupLabel className={groupLabelClass}>
                 <Clock className="mr-1.5 !size-3" aria-hidden="true" /> Recent
               </SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>{recentTools.map((tool) => renderRow(tool, { pinnable: false }))}</SidebarMenu>
+                <SidebarMenu>{otherRecentTools.map((tool) => renderRow(tool, { pinnable: false, shortcut: true }))}</SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
           ) : null}

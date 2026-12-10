@@ -16,6 +16,7 @@ import { generateSnippets, type HeaderRow, type ParamRow } from "@/lib/api-snipp
 import { readShareParams } from "@/lib/share";
 import { downloadFile } from "@/lib/download";
 import { useHotkey } from "@/hooks/use-hotkey";
+import { Highlighted } from "@/components/tool/Highlighted";
 
 const httpMethods = [
   "GET",
@@ -493,7 +494,10 @@ export default function ApiSnippetClient() {
                       </div>
                     </div>
                     <pre className="overflow-auto p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words sm:text-sm">
-                      {snippets[lang]}
+                      <Highlighted
+                        text={snippets[lang]}
+                        language={lang === "curl" ? "shell" : lang === "python" ? "python" : "javascript"}
+                      />
                     </pre>
                   </div>
                 </TabsContent>

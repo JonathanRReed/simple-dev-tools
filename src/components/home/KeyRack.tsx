@@ -5,6 +5,7 @@ import * as React from 'react';
 import { ToolTile, hueDotClass } from '@/components/ToolIcon';
 import { useCommandMenu } from '@/components/CommandMenu';
 import { Switch } from '@/components/ui/switch';
+import { playKeyClick, useKeySounds } from '@/hooks/use-key-sounds';
 import { useOpenTool } from '@/hooks/use-open-tool';
 import { useRecentTools } from '@/hooks/use-recent-tools';
 import { isTypingTarget, useSingleKeyShortcuts } from '@/hooks/use-single-key-shortcuts';
@@ -33,6 +34,8 @@ export default function KeyRack() {
   const { recent, clearRecent, hydrated } = useRecentTools();
   const { open: paletteOpen } = useCommandMenu();
   const [shortcutsOn, setShortcutsOn] = useSingleKeyShortcuts();
+  const [soundsOn, setSoundsOn] = useKeySounds();
+  const soundSwitchId = React.useId();
   const [pressed, setPressed] = React.useState<string | null>(null);
   const switchId = React.useId();
   const matchId = React.useId();
@@ -70,6 +73,7 @@ export default function KeyRack() {
       const tool = getToolByKey(event.key);
       if (!tool) return;
       event.preventDefault();
+      if (soundsOn) playKeyClick();
       setPressed(tool.href);
       timer = window.setTimeout(() => open(tool.href), PRESS_MS);
     };
@@ -78,7 +82,7 @@ export default function KeyRack() {
       document.removeEventListener('keydown', onKeyDown);
       window.clearTimeout(timer);
     };
-  }, [shortcutsOn, paletteOpen, open]);
+  }, [shortcutsOn, soundsOn, paletteOpen, open]);
 
   // Coming back with the browser's Back button restores this page from the
   // back/forward cache with the key still held down. Release it.
@@ -136,6 +140,10 @@ export default function KeyRack() {
               </button>
             </span>
           </span>
+          <span className="flex items-center gap-2">
+            <label htmlFor={soundSwitchId}>Key sounds</label>
+            <Switch id={soundSwitchId} checked={soundsOn} onCheckedChange={setSoundsOn} />
+          </span>
           <span className="hidden items-center gap-2 [@media(hover:hover)]:flex">
             <label htmlFor={switchId}>Key shortcuts</label>
             <Switch id={switchId} checked={shortcutsOn} onCheckedChange={setShortcutsOn} />
@@ -147,7 +155,10 @@ export default function KeyRack() {
         {toolCatalog.map((tool, index) => {
           const match = lit.get(normalizeHref(tool.href));
           const isRecent = !matching && hydrated && recentSet.has(normalizeHref(tool.href));
-          const describedBy = match ? `${matchId}-${index}` : undefined;
+          // The blurb is described, not named, so each key's name stays the
+          // tool's title (and matches what the keyboard legend opens).
+          const blurbId = `${matchId}-blurb-${index}`;
+          const describedBy = match ? `${blurbId} ${matchId}-${index}` : blurbId;
           return (
             <li
               key={tool.href}
@@ -159,7 +170,7 @@ export default function KeyRack() {
                 data-pressed={pressed === tool.href ? 'true' : undefined}
                 data-lit={match ? 'true' : undefined}
                 aria-describedby={describedBy}
-                title={tool.description}
+                onPointerDown={soundsOn ? () => playKeyClick() : undefined}
                 onClick={(event) => {
                   if (!match || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                   event.preventDefault();
@@ -184,10 +195,19 @@ export default function KeyRack() {
                     ) : null}
                   </span>
                 </span>
-                <span className="text-[0.95rem] font-semibold leading-tight">{tool.title}</span>
+                <span className="flex flex-col gap-1">
+                  <span className="text-[0.95rem] font-semibold leading-tight">{tool.title}</span>
+                  <span
+                    id={blurbId}
+                    aria-hidden="true"
+                    className="hidden text-[0.8rem] leading-snug text-secondary-foreground sm:line-clamp-2"
+                  >
+                    {tool.description}
+                  </span>
+                </span>
               </a>
               {match ? (
-                <span id={describedBy} className="sr-only">
+                <span id={`${matchId}-${index}`} className="sr-only">
                   Matches what you pasted: {match.what}
                 </span>
               ) : null}

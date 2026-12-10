@@ -33,9 +33,9 @@ Before running `dev` or `build`, a small script copies the matching SQL.js JavaS
 
 The UI uses three layers: the page background, raised tool panels, and recessed wells for inputs and outputs. Buttons sit like keycaps that press down on click, and small LEDs show when something is active or was opened recently.
 
-All eight themes keep the same layout and only swap colors: Art Deco, Blueprint, Rose Pine, Moon, Graphite, Paper, Dawn, and Hi-Vis. Every theme gets checked in `src/lib/theme-contrast.test.ts` against WCAG contrast rules. Text and code syntax have to clear 4.5:1 on every surface they appear on, while borders, focus rings, and indicators have to clear 3:1. Decorative hairlines don't get held to that ratio, so anything you actually need to spot uses `border-input`.
+All ten themes keep the same layout and only swap colors: Kiln, Art Deco, Blueprint, Rose Pine, Moon, Graphite, Clay, Paper, Dawn, and Hi-Vis. Kiln and Clay are the defaults, picked by the device's dark or light setting: warm charcoal and ivory with a fired-clay primary, and a serif display voice. Every theme gets checked in `src/lib/theme-contrast.test.ts` against WCAG contrast rules. Text and code syntax have to clear 4.5:1 on every surface they appear on, while borders, focus rings, and indicators have to clear 3:1. Decorative hairlines don't get held to that ratio, so anything you actually need to spot uses `border-input`.
 
-Fonts are self-hosted in `src/app/fonts/`. Archivo handles UI text, and headings use one static expanded cut instead of the full two axis variable font, which cuts about 40 KB off a first visit. Atkinson Hyperlegible Mono handles code and data so `0` and `O` or `1`, `l`, and `I` don't blend together in hashes, IDs, and tokens.
+Fonts are self-hosted in `src/app/fonts/`. Archivo handles UI text, and headings use one static expanded cut instead of the full two axis variable font, which cuts about 40 KB off a first visit. Clay and Kiln swap the heading face for one static cut of Newsreader, subset to 12 KB. A theme changes the display voice only through the `--display-*` tokens in `globals.css`, so the layout stays shared. Atkinson Hyperlegible Mono handles code and data so `0` and `O` or `1`, `l`, and `I` don't blend together in hashes, IDs, and tokens.
 
 Favicons and the social preview card come from one script: `bun run assets:brand`.
 

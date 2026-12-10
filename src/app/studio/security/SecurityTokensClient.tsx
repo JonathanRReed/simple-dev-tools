@@ -19,6 +19,9 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { ResultPanel } from "@/components/ui/result-panel";
+import { Highlighted } from "@/components/tool/Highlighted";
+import { HighlightField } from "@/components/tool/HighlightField";
+import { JwtAnatomy, JwtPartDot, JwtToken } from "@/components/tool/JwtSegments";
 
 function stripPem(pem: string): string {
   return pem.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
@@ -753,13 +756,17 @@ export default function SecurityTokensClient() {
                   htmlFor="jwt-token"
                   hint="Decodes live as you type. Click Verify when you want to check the signature."
                 >
-                  <textarea
+                  <HighlightField
                     id="jwt-token"
-                    className={`${taClass} min-h-[160px] break-all`}
+                    className="min-h-[160px]"
                     value={jwt}
                     onChange={(e) => setJwt(e.target.value)}
+                    spellCheck={false}
                     placeholder="Paste JWT (header.payload.signature)"
-                  />
+                  >
+                    <JwtToken token={jwt} />
+                  </HighlightField>
+                  <JwtAnatomy token={jwt} />
                 </Field>
 
                 <Field label="Secret (HS256)" htmlFor="jwt-secret">
@@ -819,21 +826,21 @@ export default function SecurityTokensClient() {
 
               <div className="flex flex-col gap-4">
                 <ResultPanel
-                  title="Header"
+                  title={<><JwtPartDot part="header" />Header</>}
                   copyValue={() => (header ? headerText : "")}
                   mono
                   bodyClassName="min-h-[120px]"
                 >
-                  {header ? headerText : "(awaiting valid token)"}
+                  {header ? <Highlighted text={headerText} language="json" /> : <span className="font-sans text-muted-foreground">Paste a token to see its header.</span>}
                 </ResultPanel>
 
                 <ResultPanel
-                  title="Payload"
+                  title={<><JwtPartDot part="payload" />Payload</>}
                   copyValue={() => (payload ? payloadText : "")}
                   mono
                   bodyClassName="min-h-[160px]"
                 >
-                  {payload ? payloadText : "(awaiting valid token)"}
+                  {payload ? <Highlighted text={payloadText} language="json" /> : <span className="font-sans text-muted-foreground">Paste a token to see its claims.</span>}
                 </ResultPanel>
 
                 {payload ? (
@@ -1078,7 +1085,7 @@ export default function SecurityTokensClient() {
                       mono
                       bodyClassName="min-h-[120px] break-all"
                     >
-                      {signResult}
+                      <JwtToken token={signResult} />
                     </ResultPanel>
                     <div className="well p-3 text-xs">
                       <div className="mb-2 flex items-center justify-between gap-2">

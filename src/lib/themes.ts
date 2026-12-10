@@ -5,6 +5,12 @@
  */
 export const appThemes = [
   {
+    id: "kiln",
+    label: "Kiln",
+    scheme: "dark",
+    swatches: ["#1f1e1d", "#d97757", "#f3f1ea"],
+  },
+  {
     id: "art-deco",
     label: "Art Deco",
     scheme: "dark",
@@ -33,6 +39,12 @@ export const appThemes = [
     label: "Graphite",
     scheme: "dark",
     swatches: ["#101010", "#ff6363", "#fefefe"],
+  },
+  {
+    id: "clay",
+    label: "Clay",
+    scheme: "light",
+    swatches: ["#f0eee6", "#b4552f", "#1f1e1d"],
   },
   {
     id: "paper",
@@ -69,11 +81,11 @@ export function isLightTheme(themeId: string | undefined): boolean {
 
 export const themeValues: Record<string, AppThemeId> = {
   ...Object.fromEntries(appThemeIds.map(id => [id, id])),
-  dark: 'art-deco',
-  light: 'paper',
+  dark: 'kiln',
+  light: 'clay',
 };
 
 export function resolveAppThemeId(theme: string | undefined, resolvedTheme: string | undefined): AppThemeId {
   const value = theme === 'system' ? resolvedTheme : theme ?? resolvedTheme;
-  return themeValues[value ?? 'art-deco'] ?? 'art-deco';
+  return themeValues[value ?? 'kiln'] ?? 'kiln';
 }

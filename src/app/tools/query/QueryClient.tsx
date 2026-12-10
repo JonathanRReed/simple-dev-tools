@@ -16,6 +16,8 @@ import { useHotkey } from "@/hooks/use-hotkey";
 import { useStoredState } from "@/hooks/use-stored-state";
 import { readShareParams } from "@/lib/share";
 import { cn } from "@/lib/utils";
+import { Highlighted } from "@/components/tool/Highlighted";
+import { HighlightField } from "@/components/tool/HighlightField";
 import {
   buildOutput,
   cellInput,
@@ -277,14 +279,16 @@ export default function QueryClient() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
         <div className="flex min-w-0 flex-col gap-4">
           <Field label="Source" htmlFor={`${baseId}-source`} className="min-w-0">
-            <textarea
+            <HighlightField
               id={`${baseId}-source`}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               spellCheck={false}
               placeholder="Paste a query string, full URL, or form body…"
-              className="min-h-[120px] w-full resize-y border border-input bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
-            />
+              className="min-h-[120px] resize-y"
+            >
+              <Highlighted text={input} language="query" />
+            </HighlightField>
           </Field>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -511,7 +515,7 @@ export default function QueryClient() {
           >
             {output ? (
               <output aria-live="polite" aria-atomic="true" className="block">
-                {output}
+                <Highlighted text={output} language="query" />
               </output>
             ) : (
               <span className="text-sm text-muted-foreground">

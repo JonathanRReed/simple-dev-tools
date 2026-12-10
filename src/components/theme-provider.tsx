@@ -10,7 +10,7 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
   return (
     <NextThemesProvider
       attribute="data-theme"
-      // Follow the OS by default: system dark -> Art Deco, system light -> Paper.
+      // Follow the OS by default: system dark -> Kiln, system light -> Clay.
       // An explicit pick in the theme menu overrides and persists.
       defaultTheme="system"
       enableSystem

@@ -102,6 +102,7 @@
   --shadow-well: var(--elev-well);
 
   --ease-press: cubic-bezier(0.3, 0, 0.2, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* --- Structural tokens + neutral fallback palette --- */
@@ -114,6 +115,17 @@
   --shade: rgb(0 0 0 / 0.62);
   --shade-soft: rgb(0 0 0 / 0.34);
   --led: #5ddc92;
+
+  /* What a keycap's lip and shadow are mixed toward. Black reads as plastic;
+     a warm theme can set a brown so its keys look fired rather than molded. */
+  --key-tint: black;
+
+  /* The display voice. Archivo expanded by default; a theme may swap in a
+     serif. Only these four values change, so layout is shared by every theme. */
+  --display-family: var(--font-archivo-display), var(--font-sans);
+  --display-weight: 800;
+  --display-tracking: -0.022em;
+  --display-leading: 1.04;
 
   --line: color-mix(in oklab, var(--rp-text, #888) 15%, transparent);
   --line-strong: color-mix(in oklab, var(--rp-text, #888) 28%, transparent);
@@ -376,6 +388,138 @@
   --code-tag: #21a0a0;
 }
 
+/* Clay: warm ivory paper, soft graphite ink, and a fired-clay primary.
+   The calmest of the light themes, with an editorial serif for headings.
+   The mat is left nearly bare, so the tools carry the page. */
+/* next-themes' pre-paint script writes the raw system value ("light" or
+   "dark") and only maps it to a palette id after hydration, so those two
+   values are aliases of the defaults here. Without them, a System visitor's
+   first paint used the neutral fallback and reflowed when the theme arrived. */
+:root[data-theme="light"],
+:root[data-theme="clay"] {
+  --rp-base: #f0eee6;
+  --rp-surface: #faf9f5;
+  --rp-overlay: #e8e5da;
+  --rp-muted: #86827a;
+  --rp-subtle: #5e5d59;
+  --rp-text: #1f1e1d;
+  --rp-love: #a8322d;
+  --rp-gold: #8a5a12;
+  --rp-rose: #b4552f;
+  --rp-pine: #3f6b4f;
+  --rp-foam: #2e6189;
+  --rp-iris: #3a5f9c;
+  --rp-highlight-low: #ece9e0;
+  --rp-highlight-med: #dad6ca;
+  --rp-highlight-high: #9a9488;
+  --sidebar-background: 48 23.8% 95.9%;
+  --sidebar-foreground: 30 3.3% 11.8%;
+  --sidebar-primary: 17 58.6% 44.5%;
+  --sidebar-primary-foreground: 38 100% 98.4%;
+  --sidebar-accent: 47 23.3% 88.2%;
+  --sidebar-accent-foreground: 30 3.3% 11.8%;
+  --sidebar-ring: 17 58.6% 44.5%;
+  --background: 51 25.9% 94.7%;
+  --foreground: 30 3.3% 11.8%;
+  --card: 48 33.3% 97.1%;
+  --card-foreground: 30 3.3% 11.8%;
+  --popover: 45 50% 98.4%;
+  --popover-foreground: 30 3.3% 11.8%;
+  --primary: 17 58.6% 44.5%;
+  --primary-foreground: 38 100% 98.4%;
+  --secondary: 47 23.3% 88.2%;
+  --secondary-foreground: 30 3.3% 11.8%;
+  --muted: 40 4.7% 50.2%;
+  --muted-foreground: 48 2.7% 35.9%;
+  --accent: 81 29.7% 32.4%;
+  --accent-foreground: 38 100% 98.4%;
+  --destructive: 2 57.7% 41.8%;
+  --destructive-foreground: 38 100% 98.4%;
+  --input: 40 4.7% 50.2%;
+  --ring: 17 58.6% 44.5%;
+
+  /* Syntax tokens: solved for >=4.5:1 on every surface code can sit on. */
+  --code-comment: #65625c;
+  --code-punctuation: #5e5b55;
+  --code-keyword: #74508a;
+  --code-string: #3d6a49;
+  --code-number: #855610;
+  --code-operator: #a2462a;
+  --code-function: #9a3b58;
+  --code-tag: #2e6189;
+
+  --grid-dot: rgb(31 30 29 / 0.075);
+  --bench-size: 28px 28px;
+  --key-tint: #3b2a1e;
+  --display-family: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --display-weight: 500;
+  --display-tracking: -0.018em;
+  --display-leading: 1.06;
+}
+
+/* Kiln: the same studio after dark. Warm charcoal, ivory ink, and the clay
+   primary glowing a little brighter. */
+:root[data-theme="dark"],
+:root[data-theme="kiln"] {
+  --rp-base: #1a1918;
+  --rp-surface: #262624;
+  --rp-overlay: #30302e;
+  --rp-muted: #8a867d;
+  --rp-subtle: #b5b2a8;
+  --rp-text: #f3f1ea;
+  --rp-love: #f08c7e;
+  --rp-gold: #e8b864;
+  --rp-rose: #e9a68c;
+  --rp-pine: #8cb39a;
+  --rp-foam: #8db8e0;
+  --rp-iris: #e8a07f;
+  --rp-highlight-low: #23221f;
+  --rp-highlight-med: #3a3936;
+  --rp-highlight-high: #6e6b63;
+  --sidebar-background: 30 3.3% 11.8%;
+  --sidebar-foreground: 47 27.3% 93.5%;
+  --sidebar-primary: 15 63.1% 59.6%;
+  --sidebar-primary-foreground: 30 4% 9.8%;
+  --sidebar-accent: 45 4.9% 16.1%;
+  --sidebar-accent-foreground: 47 27.3% 93.5%;
+  --sidebar-ring: 15 63.1% 59.6%;
+  --background: 30 3.3% 11.8%;
+  --foreground: 47 27.3% 93.5%;
+  --card: 60 2.7% 14.5%;
+  --card-foreground: 47 27.3% 93.5%;
+  --popover: 60 2.1% 18.4%;
+  --popover-foreground: 47 27.3% 93.5%;
+  --primary: 15 63.1% 59.6%;
+  --primary-foreground: 30 4% 9.8%;
+  --secondary: 45 3.6% 22%;
+  --secondary-foreground: 47 27.3% 93.5%;
+  --muted: 42 5.3% 51.6%;
+  --muted-foreground: 46 8.1% 68.4%;
+  --accent: 84 27.9% 64.1%;
+  --accent-foreground: 30 4% 9.8%;
+  --destructive: 7 79.2% 71.8%;
+  --destructive-foreground: 30 4% 9.8%;
+  --input: 42 5.3% 51.6%;
+  --ring: 15 63.1% 59.6%;
+
+  /* Syntax tokens: solved for >=4.5:1 on every surface code can sit on. */
+  --code-comment: #9c988e;
+  --code-punctuation: #b5b2a8;
+  --code-keyword: #bfaee8;
+  --code-string: #a9c58e;
+  --code-number: #e8b864;
+  --code-operator: #e9a68c;
+  --code-function: #ec968b;
+  --code-tag: #8db8e0;
+
+  --grid-dot: rgb(243 241 234 / 0.06);
+  --bench-size: 28px 28px;
+  --display-family: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --display-weight: 500;
+  --display-tracking: -0.018em;
+  --display-leading: 1.06;
+}
+
 :root[data-theme="art-deco"] {
   --rp-base: #020508;
   --rp-surface: #071018;
@@ -608,6 +752,8 @@
 
 /* Light themes: the glint is brighter and the shade much softer, because a
    pale surface shows a hard shadow as dirt. */
+:root[data-theme="light"],
+:root[data-theme="clay"],
 :root[data-theme="dawn"],
 :root[data-theme="paper"],
 :root[data-theme="hi-vis"] {
@@ -777,7 +923,7 @@
    so the control travels instead of just changing color. */
 @utility key {
   --key-face: hsl(var(--secondary));
-  --key-lip: color-mix(in oklab, hsl(var(--secondary)) 58%, black);
+  --key-lip: color-mix(in oklab, hsl(var(--secondary)) 58%, var(--key-tint));
   --key-travel: 2px;
   position: relative;
   background-color: var(--key-face);
@@ -817,11 +963,11 @@
 }
 @utility key-primary {
   --key-face: hsl(var(--primary));
-  --key-lip: color-mix(in oklab, hsl(var(--primary)) 56%, black);
+  --key-lip: color-mix(in oklab, hsl(var(--primary)) 56%, var(--key-tint));
 }
 @utility key-danger {
   --key-face: hsl(var(--destructive));
-  --key-lip: color-mix(in oklab, hsl(var(--destructive)) 56%, black);
+  --key-lip: color-mix(in oklab, hsl(var(--destructive)) 56%, var(--key-tint));
 }
 @utility key-tall {
   --key-travel: 4px;
@@ -850,13 +996,14 @@
 }
 
 /* --- Type ------------------------------------------------------------------
-   One family, two voices. Archivo at normal width is the interface; its
-   expanded extra-bold cut is the display face (a separate, static file). */
+   Two voices. Archivo at normal width is the interface. The display voice is
+   Archivo's expanded extra-bold cut, or Newsreader in the Clay and Kiln
+   themes; see --display-family. */
 @utility font-display {
-  font-family: var(--font-archivo-display), var(--font-sans);
-  font-weight: 800;
-  letter-spacing: -0.022em;
-  line-height: 1.04;
+  font-family: var(--display-family);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  line-height: var(--display-leading);
 }
 
 /* A field or section label: sentence case, never tracked-out capitals. */
@@ -907,6 +1054,26 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* The pencil stroke under the home headline draws itself once. */
+@keyframes hero-stroke {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.hero-stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-stroke {
+    animation: hero-stroke 900ms 280ms var(--ease-out-soft) both;
   }
 }
 

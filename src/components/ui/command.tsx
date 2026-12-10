@@ -24,8 +24,12 @@ Command.displayName = CommandPrimitive.displayName;
 
 const CommandDialog = ({
   children,
+  filter,
   ...props
-}: DialogPrimitive.DialogProps) => (
+}: DialogPrimitive.DialogProps & {
+  /** Scores each item against the search; see cmdk's `defaultFilter`. */
+  filter?: React.ComponentProps<typeof CommandPrimitive>["filter"];
+}) => (
   <DialogPrimitive.Root {...props}>
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
@@ -34,7 +38,7 @@ const CommandDialog = ({
         aria-label="Command palette"
       >
         <DialogPrimitive.Title className="sr-only">Command palette</DialogPrimitive.Title>
-        <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-input-wrapper]_svg]:size-4 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:size-4">
+        <Command filter={filter} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-input-wrapper]_svg]:size-4 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:size-4">
           {children}
         </Command>
       </DialogPrimitive.Content>

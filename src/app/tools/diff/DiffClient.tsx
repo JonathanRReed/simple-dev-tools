@@ -374,15 +374,28 @@ export default function DiffClient() {
           aria-live="polite"
           aria-atomic="true"
         >
-          <Badge variant="outline">
-            {hasInput && !computationLimited && !inputPending ? `${stats.added} added` : '—'}
-          </Badge>
-          <Badge variant="outline">
-            {hasInput && !computationLimited && !inputPending ? `${stats.removed} removed` : '—'}
-          </Badge>
-          <Badge variant="outline">
-            {hasInput && !computationLimited && !inputPending ? `${stats.unchanged} unchanged` : '—'}
-          </Badge>
+          {/* Labels stay put while the counts are pending, so the row reads
+              as a legend instead of three dashes in boxes. */}
+          {(() => {
+            const ready = hasInput && !computationLimited && !inputPending;
+            const show = (n: number) => (ready ? n.toLocaleString() : '–');
+            return (
+              <>
+                <Badge variant="outline" className="gap-1.5 border-rp-foam/60">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-rp-foam" />
+                  {show(stats.added)} added
+                </Badge>
+                <Badge variant="outline" className="gap-1.5 border-rp-love/60">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-rp-love" />
+                  {show(stats.removed)} removed
+                </Badge>
+                <Badge variant="outline" className="gap-1.5">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--line-strong)]" />
+                  {show(stats.unchanged)} unchanged
+                </Badge>
+              </>
+            );
+          })()}
           <span className="ml-auto">
             {level === 'word' ? 'Word-level' : 'Line-level'}, {mode === 'side' ? 'side by side' : 'unified'}
           </span>

@@ -36,12 +36,29 @@ const fontArchivo = localFont({
 });
 
 // Headings use one static cut (expanded width, weight 800) rather than the
-// two-axis variable file, which is six times the size.
+// two-axis variable file, which is six times the size. Only the non-default
+// themes use it, so it is fetched when one of them renders a heading rather
+// than preloaded on every first visit.
 const fontArchivoDisplay = localFont({
   src: './fonts/archivo-display-latin-800.woff2',
   variable: '--font-archivo-display',
   display: 'swap',
   weight: '800',
+  preload: false,
+});
+
+// The serif display voice of the Clay and Kiln themes (the defaults). One
+// static weight, subset to the characters headings use (see fonts/README.md).
+// `optional`: it is preloaded and nearly always arrives before first paint; on
+// a slow first visit the metric-matched fallback stays for that page instead
+// of swapping late, which would shift the layout and re-time the LCP.
+const fontNewsreader = localFont({
+  src: './fonts/newsreader-latin-500.woff2',
+  variable: '--font-newsreader',
+  display: 'optional',
+  weight: '500',
+  fallback: ['Georgia', 'Times New Roman', 'serif'],
+  adjustFontFallback: 'Times New Roman',
 });
 
 // The default metric-adjusted fallback is a proportional face, which would
@@ -70,7 +87,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: '/',
   },
-  openGraph: siteOpenGraph,
+  openGraph: { ...siteOpenGraph, url: '/' },
   twitter: siteTwitter,
   icons: {
     icon: [
@@ -88,10 +105,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  // Matches the default dark and light benches (Art Deco and Paper).
+  // Matches the default dark and light benches (Kiln and Clay).
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#020508' },
-    { media: '(prefers-color-scheme: light)', color: '#f7f3ea' },
+    { media: '(prefers-color-scheme: dark)', color: '#1a1918' },
+    { media: '(prefers-color-scheme: light)', color: '#f0eee6' },
   ],
   colorScheme: 'dark light',
 };
@@ -114,7 +131,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${fontArchivo.variable} ${fontArchivoDisplay.variable} ${fontAtkinsonMono.variable}`}
+      className={`${fontArchivo.variable} ${fontArchivoDisplay.variable} ${fontNewsreader.variable} ${fontAtkinsonMono.variable}`}
     >
       <head>
         <JsonLd data={siteJsonLd} />

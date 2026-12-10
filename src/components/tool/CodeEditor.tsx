@@ -7,7 +7,7 @@ import { sql, SQLite } from "@codemirror/lang-sql";
 import { tags as t } from "@lezer/highlight";
 import { useTheme } from "next-themes";
 
-import { isLightTheme } from "@/lib/themes";
+import { isLightTheme, resolveAppThemeId } from "@/lib/themes";
 
 /**
  * The shared code editor.
@@ -86,7 +86,9 @@ export default function CodeEditor({
   readOnly = false,
 }: CodeEditorProps) {
   const { theme, resolvedTheme } = useTheme();
-  const active = (theme === "system" ? resolvedTheme : theme) ?? resolvedTheme ?? "art-deco";
+  // Under "system", next-themes reports "light" or "dark" rather than a palette
+  // id, so map through the same table the theme menu uses.
+  const active = resolveAppThemeId(theme, resolvedTheme);
   // CodeMirror needs to know whether the surface is light for its own defaults.
   const isLight = isLightTheme(active);
 

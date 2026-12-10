@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { Keyboard, LayoutGrid } from "lucide-react";
+import { defaultFilter } from "cmdk";
+import { ArrowRight, Keyboard, LayoutGrid, Volume2 } from "lucide-react";
 
 import {
   CommandDialog,
@@ -19,6 +20,7 @@ import { ToolTile } from "@/components/ToolIcon";
 import { useOpenTool } from "@/hooks/use-open-tool";
 import { useQuickTools } from "@/hooks/use-recent-tools";
 import { useSingleKeyShortcuts } from "@/hooks/use-single-key-shortcuts";
+import { useKeySounds } from "@/hooks/use-key-sounds";
 import { detect } from "@/lib/detect";
 import type { HandoffParams } from "@/lib/handoff";
 import { appThemes } from "@/lib/themes";
@@ -64,6 +66,7 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
   const { setTheme } = useTheme();
   const { pinnedTools, recentTools } = useQuickTools();
   const [shortcutsOn, setShortcutsOn] = useSingleKeyShortcuts();
+  const [soundsOn, setSoundsOn] = useKeySounds();
 
   const openTool = useOpenTool();
   const go = React.useCallback(
@@ -94,8 +97,32 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
 
   const showQuickGroups = query.trim() === "";
 
+  // While searching, tools you pinned or used lately rank above equally good
+  // matches, so "j" finds the JSON tool you use rather than the alphabet's.
+  // Only a tool that already matches gets the lift; nothing unrelated appears.
+  const boosts = React.useMemo(() => {
+    const map = new Map<string, number>();
+    recentTools.forEach((tool, i) => map.set(tool.title.toLowerCase(), 0.25 * (1 - i / Math.max(recentTools.length, 1))));
+    for (const tool of pinnedTools) map.set(tool.title.toLowerCase(), 0.3);
+    return map;
+  }, [pinnedTools, recentTools]);
+  const filter = React.useCallback(
+    (value: string, search: string, keywords?: string[]) => {
+      const score = defaultFilter(value, search, keywords);
+      if (score <= 0) return score;
+      return score + (boosts.get(value.toLowerCase()) ?? 0);
+    },
+    [boosts]
+  );
+
+  // A one-line glimpse of what was recognized, so you can tell two pastes apart.
+  const preview = React.useMemo(() => {
+    const flat = content.replace(/\s+/g, " ").trim();
+    return flat.length > 72 ? `${flat.slice(0, 72)}…` : flat;
+  }, [content]);
+
   return (
-    <CommandDialog open={open} onOpenChange={setOpen}>
+    <CommandDialog open={open} onOpenChange={setOpen} filter={filter}>
       <CommandInput
         placeholder="Search tools, or paste something to open it"
         aria-label="Search tools, pages, and themes"
@@ -125,15 +152,29 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
                 onSelect={() => go(match.href, match.params)}
               >
                 <ToolTile icon={tool.icon} hue={tool.hue} className="size-7 rounded-md" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate">
-                    {match.what}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0">{match.what}</span>
+                    {match.swatch ? (
+                      <span
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 rounded-sm border border-[var(--line-strong)]"
+                        style={{ backgroundColor: match.swatch }}
+                      />
+                    ) : null}
                     {match.detail ? (
-                      <span className="readout ml-2 text-xs text-muted-foreground">{match.detail}</span>
+                      <span className="readout truncate text-xs text-muted-foreground">{match.detail}</span>
                     ) : null}
                   </span>
-                  <span className="text-xs text-muted-foreground">Open in {tool.title}</span>
+                  <span className="readout truncate text-xs text-muted-foreground" aria-hidden="true">
+                    {preview}
+                  </span>
                 </span>
+                <span className="ml-auto hidden shrink-0 items-center gap-1 text-xs text-muted-foreground sm:flex">
+                  {tool.title}
+                  <ArrowRight className="!size-3.5" aria-hidden="true" />
+                </span>
+                <span className="sr-only">Open in {tool.title}</span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -213,6 +254,15 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
             <Keyboard className="mx-1.5" />
             <span>{shortcutsOn ? "Turn off single-key shortcuts" : "Turn on single-key shortcuts"}</span>
             <CommandShortcut>{shortcutsOn ? "On" : "Off"}</CommandShortcut>
+          </CommandItem>
+          <CommandItem
+            value="key sounds click audio"
+            keywords={["sound", "mute", "typing", "mechanical"]}
+            onSelect={() => setSoundsOn(!soundsOn)}
+          >
+            <Volume2 className="mx-1.5" />
+            <span>{soundsOn ? "Turn off key sounds" : "Turn on key sounds"}</span>
+            <CommandShortcut>{soundsOn ? "On" : "Off"}</CommandShortcut>
           </CommandItem>
         </CommandGroup>
       </CommandList>
