@@ -34,7 +34,7 @@ consumer invariant. The effective 67-rule configuration was also compared before
 and after the replacement. Future dependency changes must retain this coverage;
 a clean registry audit alone does not establish API compatibility.
 
-Build/test tools are pinned to Bun 1.4.4 and Node 22.23.4, with Next 16.4.2 and
+Build/test tools are pinned to Bun 1.4.5 and Node 22.23.4, with Next 16.4.2 and
 Undici 7.30.1. The deployed product remains a static export; these Node selectors
 do not describe a production Node server. The historical expired exception tests
 remain to ensure a reintroduced finding cannot silently regain an exemption.

@@ -3,7 +3,7 @@
   "version": "2.0.2",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "assets:prepare": "node scripts/prepare-sqljs.mjs",
     "assets:brand": "bun scripts/brand-assets.mjs",
