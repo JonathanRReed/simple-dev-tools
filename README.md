@@ -25,7 +25,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Built with Next.js 16 static export, React 19, TypeScript 6, Bun 1.4.4, Tailwind CSS 4, and Radix UI. CodeMirror 6 handles the SQL and Mermaid editors. All theme tokens, including `--code-*`, live in `src/app/globals.css`. There's no Tailwind JS config file.
+Built with Next.js 16 static export, React 19, TypeScript 6, Bun 1.4.5, Tailwind CSS 4, and Radix UI. CodeMirror 6 handles the SQL and Mermaid editors. All theme tokens, including `--code-*`, live in `src/app/globals.css`. There's no Tailwind JS config file.
 
 Before running `dev` or `build`, a small script copies the matching SQL.js JavaScript, WebAssembly, and license files from the pinned `sql.js` package into `public/sqljs/`. Those files stay gitignored and load from the same origin. You can run `bun run assets:prepare` by itself too.
 
@@ -67,7 +67,7 @@ Those run oxlint on its own, Knip for unused files and exports, and dependency f
 | Build command | `bun install --frozen-lockfile && bun run build` |
 | Output | `out` |
 | Production branch | `main` |
-| Bun | `1.4.4`, pinned by `packageManager` |
+| Bun | `1.4.5`, pinned by `packageManager` |
 
 Crawler files live in `public/robots.txt`, `public/sitemap.xml`, and `public/llms.txt`.
 
