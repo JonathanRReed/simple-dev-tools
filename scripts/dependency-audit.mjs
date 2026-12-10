@@ -102,7 +102,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const full = audit();
     const production = audit(true);
     const policy = JSON.parse(readFileSync(new URL('../docs/dependency-exception.json', import.meta.url), 'utf8'));
-    const graph = Object.keys(full.report).length ? collectConsumerGraph(Bun.JSONC.parse(readFileSync('bun.lock', 'utf8'))) : null;
+    // The consumer graph only matters for the braces exception. Building it
+    // for any other finding failed on the braces lock check first and hid
+    // the advisory that actually blocked.
+    const graph = full.report.braces ? collectConsumerGraph(Bun.JSONC.parse(readFileSync('bun.lock', 'utf8'))) : null;
     const accepted = validateReport({ ...full, productionReport: production.report, productionStatus: production.status, productionStderr: production.stderr, graph, policy });
     console.log(accepted ? `Temporary build-only braces advisory exception, expires ${EXPIRES_AT}; production audit clean. Every other advisory blocks.` : 'Dependency audits clean.');
   } catch (error) {
