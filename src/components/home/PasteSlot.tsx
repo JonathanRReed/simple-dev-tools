@@ -5,7 +5,7 @@ import { CornerDownLeft, X } from 'lucide-react';
 
 import TrustBadge from '@/components/TrustBadge';
 import { ToolTile } from '@/components/ToolIcon';
-import { useDebounced } from '@/hooks/use-stored-state';
+import { useDebounced } from '@/hooks/use-debounced';
 import { isTypingTarget } from '@/hooks/use-single-key-shortcuts';
 import { detect, type Detection } from '@/lib/detect';
 import { useOpenTool } from '@/hooks/use-open-tool';

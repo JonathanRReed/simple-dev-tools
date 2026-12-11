@@ -9,7 +9,7 @@ import { playKeyClick, useKeySounds } from '@/hooks/use-key-sounds';
 import { useOpenTool } from '@/hooks/use-open-tool';
 import { useRecentTools } from '@/hooks/use-recent-tools';
 import { isTypingTarget, useSingleKeyShortcuts } from '@/hooks/use-single-key-shortcuts';
-import { useDebounced } from '@/hooks/use-stored-state';
+import { useDebounced } from '@/hooks/use-debounced';
 import { rackMatches } from '@/lib/rack-match';
 import { getToolByKey, normalizeHref, toolCatalog, toolGroups } from '@/lib/site';
 import { cn } from '@/lib/utils';
