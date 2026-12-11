@@ -1,4 +1,4 @@
-import type { Graph, ItemList, WebApplication, WithContext } from "schema-dts";
+import type { Graph, ItemList, WebPage, WithContext } from "schema-dts";
 
 import { siteConfig, toolCatalog, type ToolMeta } from "@/lib/site";
 
@@ -14,7 +14,7 @@ import { siteConfig, toolCatalog, type ToolMeta } from "@/lib/site";
  */
 
 const WEBSITE_ID = `${siteConfig.url}/#website`;
-const AUTHOR_ID = `${siteConfig.url}/#author`;
+const AUTHOR_ID = "https://jonathanrreed.com/about/#person";
 const PUBLISHER_ID = `${siteConfig.url}/#publisher`;
 
 /** The site, its author and its publisher. Rendered once, by the root layout. */
@@ -61,18 +61,19 @@ export const toolListJsonLd: WithContext<ItemList> = {
   })),
 };
 
-export function toolJsonLd(tool: ToolMeta): WithContext<WebApplication> {
+// Tool pages use WebPage instead of WebApplication because Google requires
+// aggregateRating or review for Software App rich results, and these tools
+// have neither.
+export function toolJsonLd(tool: ToolMeta): WithContext<WebPage> {
   return {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
+    "@type": "WebPage",
     name: tool.title,
     description: tool.description,
     url: `${siteConfig.url}${tool.href}`,
-    applicationCategory: "DeveloperApplication",
-    operatingSystem: "Any",
-    browserRequirements: "Requires JavaScript",
+    inLanguage: "en",
     isAccessibleForFree: true,
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    keywords: tool.tags.join(", "),
     isPartOf: { "@id": WEBSITE_ID },
     creator: { "@id": AUTHOR_ID },
     publisher: { "@id": PUBLISHER_ID },
