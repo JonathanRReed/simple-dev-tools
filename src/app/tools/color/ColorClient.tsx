@@ -10,6 +10,7 @@ import { useDisplacedDraft } from "@/hooks/displaced-draft";
 import { readShareParams } from "@/lib/share";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
@@ -192,10 +193,14 @@ function flatten(top: Rgba, bottom: Rgba): Rgba {
   };
 }
 
+// The previews and the contrast calculation use the same white backdrop,
+// even when the app itself uses a dark theme.
+function solidBackground(bg: Rgba): Rgba {
+  return bg.a < 1 ? flatten(bg, WHITE) : bg;
+}
+
 function contrastRatio(fg: Rgba, bg: Rgba): number {
-  // Flatten fg over bg so alpha is accounted for; bg's own alpha (if any) is
-  // composited over white as a reasonable default backdrop.
-  const solidBg = bg.a < 1 ? flatten(bg, { r: 255, g: 255, b: 255, a: 1 }) : bg;
+  const solidBg = solidBackground(bg);
   const solidFg = fg.a < 1 ? flatten(fg, solidBg) : fg;
   const l1 = relativeLuminance(solidFg);
   const l2 = relativeLuminance(solidBg);
@@ -287,14 +292,14 @@ function Swatch({ hex, label }: { hex: string; label: string }) {
       onClick={onClick}
       aria-label={`Copy ${hex}`}
       title={`${label}: ${hex}`}
-      className="flex flex-col items-stretch well text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-w-0 flex-col items-stretch overflow-hidden well text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         aria-hidden="true"
         className="h-12 w-full border-b border-border"
         style={{ backgroundColor: hex }}
       />
-      <span className="px-1 py-1 font-mono text-[0.65rem] leading-tight text-foreground">
+      <span className="px-1 py-1.5 font-mono text-xs leading-tight text-foreground">
         {copied ? "Copied" : hex}
       </span>
     </button>
@@ -303,9 +308,11 @@ function Swatch({ hex, label }: { hex: string; label: string }) {
 
 function ConvRow({ title, value }: { title: string; value: string }) {
   return (
-    <ResultPanel title={title} copyValue={value}>
-      <span className="font-mono text-sm break-all text-foreground">{value}</span>
-    </ResultPanel>
+    <div className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-2 py-1 pl-3 pr-1">
+      <span className="ui-label">{title}</span>
+      <span className="readout break-words text-sm text-foreground">{value}</span>
+      <CopyButton value={value} variant="ghost" aria-label={`Copy ${title}`} title={`Copy ${title}`} />
+    </div>
   );
 }
 
@@ -349,11 +356,39 @@ export default function ColorClient() {
     setParsed(parseCssColor(text));
   }, [text]);
 
-  // Persist whenever the primary color changes to a valid value (post-hydration).
+  // Persist whenever the primary color changes to a valid value (post-hydration),
+  // debounced so dragging <input type="color"> does not write synchronously on every frame.
+  const pendingPersistRef = useRef<string | null>(null);
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushPersist = useCallback(() => {
+    if (persistTimerRef.current) {
+      clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    if (pendingPersistRef.current !== null) {
+      const next = pendingPersistRef.current;
+      pendingPersistRef.current = null;
+      persistColor(next);
+    }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", flushPersist);
+    document.addEventListener("visibilitychange", flushPersist);
+    return () => {
+      window.removeEventListener("pagehide", flushPersist);
+      document.removeEventListener("visibilitychange", flushPersist);
+      flushPersist();
+    };
+  }, [flushPersist]);
+
   useEffect(() => {
     if (!hydratedRef.current) return;
-    if (parsed) persistColor(text);
-  }, [text, parsed]);
+    if (!parsed) return;
+    pendingPersistRef.current = text;
+    if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+    persistTimerRef.current = setTimeout(flushPersist, 300);
+  }, [text, parsed, flushPersist]);
 
   const [fg, setFg] = useState<Rgba | null>(null);
   const [bg, setBg] = useState<Rgba | null>(null);
@@ -393,6 +428,11 @@ export default function ColorClient() {
   const bgPickerHex = bg ? toHex(bg) : "#ffffff";
 
   const reset = () => {
+    if (persistTimerRef.current) {
+      clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    pendingPersistRef.current = null;
     clearStoredColor();
     dropColorDraft();
     setText(DEFAULT_COLOR);
@@ -450,13 +490,12 @@ export default function ColorClient() {
       shareParams={shareParams}
       shortcuts={shortcuts}
     >
-      <div className="space-y-8">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start">
-          <div className="flex flex-col gap-3">
+      <div className="space-y-6">
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+          <div className="flex min-w-0 flex-col gap-3">
             <Field
               label="CSS color"
               htmlFor="color-input"
-              hint="Hex (#rgb / #rrggbb / #rrggbbaa), rgb()/rgba(), hsl()/hsla(), or a named color."
             >
               <div className="flex items-center gap-2">
                 <input
@@ -490,53 +529,40 @@ export default function ColorClient() {
                 <span className="font-mono">tomato</span>.
               </Alert>
             ) : null}
+
+            {parsed ? (
+              <div
+                role="img"
+                aria-label={`Color preview: ${toRgbString(parsed)}`}
+                className="flex min-h-24 flex-1 items-end justify-between rounded-lg border border-border p-3"
+                style={{ backgroundColor: toRgbString(solidBackground(parsed)), color: readableText(parsed) }}
+              >
+                <span className="readout text-lg font-semibold">{toHex(parsed)}</span>
+                {parsed.a < 1 ? <span className="readout text-sm">alpha {round(parsed.a, 2)}</span> : null}
+              </div>
+            ) : null}
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label>Preview</Label>
-            <div
-              className="flex h-[7.5rem] items-end justify-between border border-border p-3 rounded-lg"
-              style={{
-                backgroundColor: parsed ? toRgbString(parsed) : "transparent",
-                color: parsed ? readableText(parsed) : "var(--foreground)",
-              }}
-            >
-              <span className="font-mono text-sm font-semibold">
-                {parsed ? toHex(parsed) : "No value"}
-              </span>
-              {parsed && parsed.a < 1 ? (
-                <span className="font-mono text-xs opacity-80">
-                  alpha {round(parsed.a, 2)}
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        {conv ? (
-          <div className="space-y-3">
-            <Label>Conversions</Label>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {conv ? (
+            <div className="well min-w-0 divide-y divide-border">
               <ConvRow title="HEX" value={conv.hex} />
-              {conv.hex8 ? <ConvRow title="HEX8 (with alpha)" value={conv.hex8} /> : null}
+              {conv.hex8 ? <ConvRow title="HEX8" value={conv.hex8} /> : null}
               <ConvRow title="RGB" value={conv.rgb} />
               <ConvRow title="HSL" value={conv.hsl} />
               <ConvRow title="OKLCH" value={conv.oklch} />
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
 
         {ramp ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <Label>Tints &amp; shades</Label>
-              <span className="font-mono text-xs text-muted-foreground">
-                click a swatch to copy
-              </span>
+              <span className="text-xs text-muted-foreground">Select a swatch to copy</span>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-9">
-              {ramp.map((stop, i) => (
-                <Swatch key={`${stop.hex}-${i}`} hex={stop.hex} label={stop.label} />
+            <div className="grid grid-cols-3 gap-2 lg:grid-cols-9">
+              {ramp.map((stop) => (
+                <Swatch key={stop.label} hex={stop.hex} label={stop.label} />
               ))}
             </div>
           </div>
@@ -546,7 +572,7 @@ export default function ColorClient() {
           <div className="space-y-1">
             <Label>WCAG contrast checker</Label>
             <p className="text-xs text-muted-foreground">
-              WCAG 2.x relative luminance ratio. Transparency is composited before measuring.
+              Transparent backgrounds appear over white.
             </p>
           </div>
 
@@ -606,14 +632,12 @@ export default function ColorClient() {
                   aria-hidden="true"
                   className="space-y-1 border border-border p-4 rounded-lg"
                   style={{
-                    backgroundColor: bg ? toRgbString(bg) : "var(--background)",
-                    color: fg ? toRgbString(fg) : "var(--foreground)",
+                    backgroundColor: bg ? toRgbString(solidBackground(bg)) : "var(--rp-base)",
+                    color: fg ? toRgbString(fg) : "var(--rp-text)",
                   }}
                 >
-                  <p className="text-base font-semibold">Almost before we knew it,</p>
-                  <p className="text-sm">
-                    we had left the ground. The quick brown fox jumps over the lazy dog.
-                  </p>
+                  <p className="font-display text-3xl">Simple Dev Tools</p>
+                  <p className="text-sm">The quick brown fox jumps over the lazy dog.</p>
                 </div>
               </div>
             </div>

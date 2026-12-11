@@ -119,7 +119,10 @@ export default function CodeEditor({
             color: "hsl(var(--foreground))",
             fontSize: "0.875rem",
           },
+          "@media (max-width: 639px)": { "&": { fontSize: "1rem" } },
           ".cm-scroller": { backgroundColor: "transparent", lineHeight: "1.6" },
+          ".cm-line": { padding: "0 10px" },
+          ".cm-lineNumbers .cm-gutterElement": { minWidth: "2.5em", paddingRight: "0.65em" },
           "&.cm-focused": { outline: "none" },
           ".cm-content": {
             fontFamily: "var(--font-mono)",

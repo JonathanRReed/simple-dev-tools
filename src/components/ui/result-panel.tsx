@@ -23,22 +23,30 @@ const ResultPanel = React.forwardRef<HTMLDivElement, ResultPanelProps>(
     ref
   ) => {
     const hasHeader = title != null || copyValue != null || actions != null;
+    const copyLabel = typeof title === "string" ? `Copy ${title}` : "Copy to clipboard";
     const empty = copyValue == null
       ? false
       : (typeof copyValue === "string" ? copyValue.length === 0 : false);
     return (
       <div
         ref={ref}
-        className={cn("well overflow-hidden", className)}
+        className={cn("well min-w-0 overflow-hidden", className)}
         {...props}
       >
         {hasHeader ? (
-          <div className="flex min-h-11 items-center justify-between gap-2 border-b border-border px-3 py-1.5">
-            <span className="ui-label truncate">{title}</span>
-            <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-border bg-card/60 px-3 py-1.5">
+            <span className="text-[0.8125rem] font-semibold text-foreground [overflow-wrap:anywhere]">{title}</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 pb-0.5">
               {actions}
               {copyValue != null ? (
-                <CopyButton value={copyValue} disabled={empty} />
+                <CopyButton
+                  value={copyValue}
+                  disabled={empty}
+                  variant="ghost"
+                  aria-label={copyLabel}
+                  title={copyLabel}
+                  className="size-9 sm:size-8"
+                />
               ) : null}
             </div>
           </div>

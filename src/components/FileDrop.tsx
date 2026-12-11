@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Upload } from "lucide-react";
 
+import { Field, type FieldProps } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 export interface FileDropProps
@@ -12,6 +13,8 @@ export interface FileDropProps
   accept?: string;
   /** Accessible label for the drop zone and its import control. */
   label?: string;
+  /** The import button shares the label row so it never covers editor text. */
+  field?: Pick<FieldProps, "label" | "htmlFor" | "hint" | "error" | "action">;
   /**
    * Skip reading the file as text and hand the consumer an empty string with
    * the File. For consumers that only want the File itself (the hash tool
@@ -46,6 +49,7 @@ const FileDrop = React.forwardRef<HTMLDivElement, FileDropProps>(
       onFileText,
       accept,
       label = "Import file",
+      field,
       skipTextRead = false,
       maxBytes = DEFAULT_MAX_BYTES,
       className,
@@ -106,10 +110,21 @@ const FileDrop = React.forwardRef<HTMLDivElement, FileDropProps>(
       if (file) void readAndEmit(file);
     };
 
-    return (
+    const importButton = (
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-semibold text-foreground hover:border-input hover:bg-secondary sm:min-h-8"
+      >
+        <Upload className="size-3.5" aria-hidden="true" />
+        {label}
+      </button>
+    );
+
+    const editor = (
       <div
         ref={ref}
-        className={cn("group relative", className)}
+        className={cn("relative min-w-0 [&>textarea]:block", className)}
         onDragEnter={onDragEnter}
         onDragLeave={onDragLeave}
         onDragOver={onDragOver}
@@ -143,14 +158,17 @@ const FileDrop = React.forwardRef<HTMLDivElement, FileDropProps>(
             </span>
           </div>
         ) : null}
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="absolute right-2 top-2 z-10 inline-flex min-h-6 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-        >
-          <Upload className="size-3" aria-hidden="true" />
-          {label}
-        </button>
+      </div>
+    );
+
+    return field ? (
+      <Field {...field} className="min-w-0" action={<>{field.action}{importButton}</>}>
+        {editor}
+      </Field>
+    ) : (
+      <div className="flex flex-col items-stretch gap-2">
+        {editor}
+        <div className="self-center">{importButton}</div>
       </div>
     );
   }

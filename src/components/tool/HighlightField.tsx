@@ -12,6 +12,12 @@ type HighlightFieldProps = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement
    * be produced for the current value, return the plain string.
    */
   children: React.ReactNode;
+  /**
+   * When true, skip the mirror layer and let the native textarea paint its own
+   * text. Used for large inputs or uncolored modes so the browser does not lay
+   * out two full copies of the text on every keystroke.
+   */
+  plain?: boolean;
   /** Classes for the wrapper, which sizes to the textarea. */
   wrapperClassName?: string;
 };
@@ -29,36 +35,56 @@ type HighlightFieldProps = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement
 export function HighlightField({
   value,
   children,
+  plain = false,
   className,
   wrapperClassName,
   onScroll,
   ...props
 }: HighlightFieldProps) {
+  const fieldRef = React.useRef<HTMLTextAreaElement>(null);
   const mirrorRef = React.useRef<HTMLDivElement>(null);
+
+  // A newly mounted mirror starts at the top, even when the field is scrolled.
+  React.useLayoutEffect(() => {
+    const field = fieldRef.current;
+    const mirror = mirrorRef.current;
+    if (field && mirror) {
+      mirror.scrollTop = field.scrollTop;
+      mirror.scrollLeft = field.scrollLeft;
+    }
+  }, [plain]);
+
   const shared =
-    "rounded-lg border px-3 py-2 font-mono text-sm whitespace-pre-wrap [overflow-wrap:anywhere] [scrollbar-gutter:stable]";
+    "rounded-lg border px-3 py-2 font-mono text-base sm:text-sm whitespace-pre-wrap [overflow-wrap:anywhere] [scrollbar-gutter:stable]";
   return (
     <div className={cn("relative", wrapperClassName)}>
-      {/* A div rather than a pre: this layer is decoration, and the page's
-          real readouts are its pre elements. */}
-      <div
-        ref={mirrorRef}
-        aria-hidden="true"
-        className={cn(shared, "pointer-events-none absolute inset-0 m-0 overflow-hidden border-transparent bg-background text-foreground")}
-      >
-        {children}
-        {/* A trailing newline in the field still gets its own line here. */}
-        {"\n"}
-      </div>
+      {plain ? null : (
+        /* A div rather than a pre: this layer is decoration, and the page's
+           real readouts are its pre elements. */
+        <div
+          ref={mirrorRef}
+          aria-hidden="true"
+          className={cn(shared, "pointer-events-none absolute inset-0 m-0 overflow-hidden border-transparent bg-background text-foreground")}
+        >
+          {children}
+          {/* A trailing newline in the field still gets its own line here. */}
+          {"\n"}
+        </div>
+      )}
       <textarea
         {...props}
+        ref={fieldRef}
         value={value}
         onScroll={(event) => {
-          if (mirrorRef.current) mirrorRef.current.scrollTop = event.currentTarget.scrollTop;
+          if (mirrorRef.current) {
+            mirrorRef.current.scrollTop = event.currentTarget.scrollTop;
+            mirrorRef.current.scrollLeft = event.currentTarget.scrollLeft;
+          }
           onScroll?.(event);
         }}
         className={cn(
-          "relative flex w-full border-input bg-transparent text-transparent caret-[var(--rp-text)] transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none",
+          "relative flex w-full border-input caret-[var(--rp-text)] transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none",
+          plain ? "bg-background text-foreground" : "bg-transparent text-transparent",
           shared,
           className
         )}

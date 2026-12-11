@@ -30,7 +30,7 @@ export default function SidebarMobile({ open, onOpenChange, side, children }: Si
       <SheetContent
         data-sidebar="sidebar"
         data-mobile="true"
-        className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+        className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground [&>button]:right-2 [&>button]:top-2 [&>button]:p-3"
         style={
           {
             "--sidebar-width": SIDEBAR_WIDTH_MOBILE,

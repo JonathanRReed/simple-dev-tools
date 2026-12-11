@@ -3,15 +3,15 @@ import * as React from "react";
 import { HIGHLIGHT_LIMIT, tokenize, type CodeLanguage, type TokenKind } from "@/lib/code-tokens";
 
 /** Each run takes a syntax token, which every theme solves for 4.5:1. */
-const COLOR: Record<TokenKind, string | undefined> = {
-  key: "var(--code-tag)",
-  string: "var(--code-string)",
-  number: "var(--code-number)",
-  literal: "var(--code-keyword)",
-  keyword: "var(--code-keyword)",
-  function: "var(--code-function)",
-  comment: "var(--code-comment)",
-  punctuation: "var(--code-punctuation)",
+const STYLE: Record<TokenKind, React.CSSProperties | undefined> = {
+  key: { color: "var(--code-tag)" },
+  string: { color: "var(--code-string)" },
+  number: { color: "var(--code-number)" },
+  literal: { color: "var(--code-keyword)" },
+  keyword: { color: "var(--code-keyword)" },
+  function: { color: "var(--code-function)" },
+  comment: { color: "var(--code-comment)" },
+  punctuation: { color: "var(--code-punctuation)" },
   plain: undefined,
 };
 
@@ -20,7 +20,7 @@ const COLOR: Record<TokenKind, string | undefined> = {
  * content is exactly `text`, so copy, find, and screen readers see the same
  * characters as an uncolored readout.
  */
-export function Highlighted({
+export const Highlighted = React.memo(function Highlighted({
   text,
   language,
   limit = HIGHLIGHT_LIMIT,
@@ -38,9 +38,9 @@ export function Highlighted({
   return (
     <>
       {tokens.map((token, i) => {
-        const color = COLOR[token.kind];
-        return color ? (
-          <span key={i} style={{ color }}>
+        const style = STYLE[token.kind];
+        return style ? (
+          <span key={i} style={style}>
             {token.text}
           </span>
         ) : (
@@ -49,4 +49,4 @@ export function Highlighted({
       })}
     </>
   );
-}
+});

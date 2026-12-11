@@ -17,7 +17,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar';
 import BrandMark from '@/components/BrandMark';
@@ -27,21 +26,18 @@ import { getToolPage, normalizeHref, siteConfig, toolGroups, type ToolMeta } fro
 import { cn } from '@/lib/utils';
 
 export function AppSidebarProvider({ children }: { children: React.ReactNode }) {
-  return (
-    <SidebarProvider defaultOpen>
-      {children}
-      <SidebarRail />
-    </SidebarProvider>
-  );
+  // The launcher already lists every tool. Keep navigation one click away.
+  const pathname = usePathname();
+  return <SidebarProvider defaultOpen={pathname !== '/'}>{children}</SidebarProvider>;
 }
 
 const rowClass = cn(
-  'h-9 rounded-md text-sm font-medium text-sidebar-foreground/75 transition-colors',
+  'h-11 rounded-md text-sm font-medium text-sidebar-foreground/85 md:h-8 transition-colors',
   'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
   'data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground'
 );
 
-const groupLabelClass = 'ui-label h-7 px-2 text-xs';
+const groupLabelClass = 'ui-label h-6 px-2 text-xs';
 
 function ActiveBar() {
   return (
@@ -54,7 +50,7 @@ function ActiveBar() {
 
 export default function AppSidebar() {
   const pathname = usePathname();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, open, setOpenMobile } = useSidebar();
   const { togglePin, isPinned } = useRecentTools();
   const { pinnedTools, recentTools } = useQuickTools();
 
@@ -81,15 +77,18 @@ export default function AppSidebar() {
     return (
       <SidebarMenuItem key={tool.href}>
         {active ? <ActiveBar /> : null}
-        <SidebarMenuButton asChild isActive={active} tooltip={tool.title} className={rowClass}>
-          <a
-            href={tool.href}
-            aria-current={active ? 'page' : undefined}
-            className="flex items-center gap-2.5 group-data-[collapsible=icon]:size-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
-          >
-            <Icon className={cn('size-4', active && hueTextClass(tool.hue))} />
-            <span className="group-data-[collapsible=icon]:sr-only">{tool.title}</span>
-          </a>
+        <SidebarMenuButton
+          href={tool.href}
+          isActive={active}
+          tooltip={tool.title}
+          aria-current={active ? 'page' : undefined}
+          className={cn(
+            rowClass,
+            'flex items-center gap-2.5 group-data-[collapsible=icon]:size-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0'
+          )}
+        >
+          <Icon className={cn('size-4', hueTextClass(tool.hue))} />
+          <span className="group-data-[collapsible=icon]:sr-only">{tool.title}</span>
         </SidebarMenuButton>
         {pinnable ? (
           <SidebarMenuAction
@@ -97,7 +96,7 @@ export default function AppSidebar() {
             aria-label={pinnedNow ? `Unpin ${tool.title}` : `Pin ${tool.title}`}
             title={pinnedNow ? 'Unpin' : 'Pin'}
             className={cn(
-              'top-1.5 text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden',
+              'text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden',
               !pinnedNow &&
                 'opacity-0 focus-visible:opacity-100 group-hover/menu-item:opacity-100 max-md:opacity-100'
             )}
@@ -110,6 +109,7 @@ export default function AppSidebar() {
   };
 
   const homeActive = isActive('/');
+  if (homeActive && !isMobile && !open) return null;
   // Recent lists where you have been, so the page you are on is left out.
   const otherRecentTools = recentTools.filter((tool) => !isActive(tool.href));
 
@@ -120,10 +120,11 @@ export default function AppSidebar() {
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
           href="/"
+          aria-label={siteConfig.name}
           className="flex min-w-0 items-center gap-2.5 rounded-md group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:gap-0"
         >
-          <BrandMark className="size-7" />
-          <span className="truncate font-display text-[0.95rem] group-data-[collapsible=icon]:hidden">
+          <BrandMark className="size-7" label="" />
+          <span className="truncate font-display text-lg group-data-[collapsible=icon]:hidden">
             {siteConfig.shortName}
           </span>
         </a>
@@ -131,22 +132,23 @@ export default function AppSidebar() {
 
       <SidebarContent className="px-2 group-data-[collapsible=icon]:px-1">
         <div className="h-full min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-1 group-data-[collapsible=icon]:pr-0">
-          <SidebarGroup className="pb-0 pt-3">
+          <SidebarGroup className="pb-0 pt-3 group-data-[collapsible=icon]:px-1">
             <SidebarGroupContent>
               <SidebarMenu>
                 <SidebarMenuItem>
                   {homeActive ? <ActiveBar /> : null}
-                  <SidebarMenuButton asChild isActive={homeActive} tooltip="All tools" className={rowClass}>
-                    {/* A full document load reapplies the route-specific CSP. */}
-                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-                    <a
-                      href="/"
-                      aria-current={homeActive ? 'page' : undefined}
-                      className="flex items-center gap-2.5 group-data-[collapsible=icon]:size-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
-                    >
-                      <LayoutGrid className="size-4" />
-                      <span className="group-data-[collapsible=icon]:sr-only">All tools</span>
-                    </a>
+                  <SidebarMenuButton
+                    href="/"
+                    isActive={homeActive}
+                    tooltip="All tools"
+                    aria-current={homeActive ? 'page' : undefined}
+                    className={cn(
+                      rowClass,
+                      'flex items-center gap-2.5 group-data-[collapsible=icon]:size-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0'
+                    )}
+                  >
+                    <LayoutGrid className="size-4" />
+                    <span className="group-data-[collapsible=icon]:sr-only">All tools</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
@@ -176,7 +178,7 @@ export default function AppSidebar() {
           ) : null}
 
           {toolGroups.map((group) => (
-            <SidebarGroup key={group.title} className="pb-0 group-data-[collapsible=icon]:py-1">
+            <SidebarGroup key={group.title} className="pb-0 group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:py-1">
               <SidebarGroupLabel className={groupLabelClass}>{group.title}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>

@@ -1,22 +1,23 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import QRCode from "qrcode";
 import { ArrowLeftRight, Download, RotateCcw } from "lucide-react";
 
 import type { ToolShortcut } from "@/components/KeyboardShortcuts";
 import ToolShell from "@/components/tool/ToolShell";
 import { readShareParams } from "@/lib/share";
 import { downloadFile } from "@/lib/download";
+import { whenIdle } from "@/lib/idle";
+import { countCodePointsAndUtf8Bytes, utf8ByteLength } from "@/lib/text-metrics";
+import { useDebounced } from "@/hooks/use-debounced";
 import { useHotkey } from "@/hooks/use-hotkey";
 import {
   toBase64,
   fromBase64,
   toBase64Url,
   fromBase64Url,
-  te,
 } from "@/lib/base64";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { ResultPanel } from "@/components/ui/result-panel";
@@ -74,11 +75,23 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
+type QrCodeModule = typeof import("qrcode");
+let qrModulePromise: Promise<QrCodeModule["default"]> | null = null;
+function loadQrCode(): Promise<QrCodeModule["default"]> {
+  qrModulePromise ??= import("qrcode").then(
+    (mod) => mod.default,
+    (err) => {
+      qrModulePromise = null;
+      throw err;
+    }
+  );
+  return qrModulePromise;
+}
+
 function counts(s: string): string {
   // Count Unicode code points (not UTF-16 code units) so emoji / astral
   // characters count as one "char".
-  const chars = Array.from(s).length;
-  const bytes = te.encode(s).length;
+  const { chars, bytes } = countCodePointsAndUtf8Bytes(s);
   return `${chars.toLocaleString()} chars, ${bytes.toLocaleString()} bytes`;
 }
 
@@ -87,6 +100,36 @@ type EncodeMode = "encode" | "decode";
 const READONLY_TEXTAREA =
   "w-full min-h-[160px] resize-y bg-background/60 px-4 py-3 font-mono text-sm text-foreground";
 
+function computeUrl(input: string, mode: EncodeMode): { value: string; error: string } {
+  try {
+    return { value: mode === "encode" ? encodeURIComponent(input) : decodeURIComponent(input), error: "" };
+  } catch {
+    return { value: "", error: mode === "encode" ? describeUnencodable(input) : describeBadPercent(input) };
+  }
+}
+
+function computeBase64(input: string, mode: EncodeMode, urlSafe: boolean): { value: string; error: string } {
+  try {
+    if (mode === "encode") {
+      const encoded = toBase64(input);
+      return { value: urlSafe ? toBase64Url(encoded) : encoded, error: "" };
+    }
+    return { value: fromBase64(urlSafe ? fromBase64Url(input) : input), error: "" };
+  } catch (error) {
+    return {
+      value: "",
+      error:
+        error instanceof TypeError
+          ? "Valid Base64, but the decoded bytes are not UTF-8 text."
+          : error instanceof Error
+            ? error.message
+            : "Invalid Base64",
+    };
+  }
+}
+
+const LARGE_ENCODE_THRESHOLD = 10_000;
+
 export default function EncodeQR() {
   const [tab, setTab] = useState<"url" | "base64" | "qr">("url");
 
@@ -94,19 +137,17 @@ export default function EncodeQR() {
     "https://example.com/?q=hello world&x=1+2"
   );
   const [urlMode, setUrlMode] = useState<EncodeMode>("encode");
-  const urlResult = useMemo(() => {
-    try {
-      return { value: urlMode === "encode" ? encodeURIComponent(urlInput) : decodeURIComponent(urlInput), error: "" };
-    } catch {
-      return { value: "", error: urlMode === "encode" ? describeUnencodable(urlInput) : describeBadPercent(urlInput) };
-    }
-  }, [urlInput, urlMode]);
+  const debouncedUrlInput = useDebounced(urlInput, urlInput.length > LARGE_ENCODE_THRESHOLD ? 150 : 0);
+  const urlResult = useMemo(() => computeUrl(debouncedUrlInput, urlMode), [debouncedUrlInput, urlMode]);
   const urlOutput = urlResult.value;
   const urlError = urlResult.error;
+  const urlInputCounts = useMemo(() => counts(debouncedUrlInput), [debouncedUrlInput]);
+  const urlOutputCounts = useMemo(() => counts(urlOutput), [urlOutput]);
   function resetUrl() { setUrlInput(""); }
   function swapUrl() {
-    if (!urlOutput) return;
-    setUrlInput(urlOutput);
+    const next = debouncedUrlInput === urlInput ? urlOutput : computeUrl(urlInput, urlMode).value;
+    if (!next) return;
+    setUrlInput(next);
     // After a swap the natural next step is the inverse direction.
     setUrlMode((m) => (m === "encode" ? "decode" : "encode"));
   }
@@ -114,23 +155,21 @@ export default function EncodeQR() {
   const [b64Input, setB64Input] = useState<string>("Hello, world");
   const [b64Mode, setB64Mode] = useState<EncodeMode>("encode");
   const [b64UrlSafe, setB64UrlSafe] = useState<boolean>(false);
-  const b64Result = useMemo(() => {
-    try {
-      if (b64Mode === "encode") {
-        const encoded = toBase64(b64Input);
-        return { value: b64UrlSafe ? toBase64Url(encoded) : encoded, error: "" };
-      }
-      return { value: fromBase64(b64UrlSafe ? fromBase64Url(b64Input) : b64Input), error: "" };
-    } catch (error) {
-      return { value: "", error: error instanceof TypeError ? "Valid Base64, but the decoded bytes are not UTF-8 text." : error instanceof Error ? error.message : "Invalid Base64" };
-    }
-  }, [b64Input, b64Mode, b64UrlSafe]);
+  const debouncedB64Input = useDebounced(b64Input, b64Input.length > LARGE_ENCODE_THRESHOLD ? 150 : 0);
+  const b64Result = useMemo(
+    () => computeBase64(debouncedB64Input, b64Mode, b64UrlSafe),
+    [debouncedB64Input, b64Mode, b64UrlSafe]
+  );
   const b64Output = b64Result.value;
   const b64Error = b64Result.error;
+  const b64InputCounts = useMemo(() => counts(debouncedB64Input), [debouncedB64Input]);
+  const b64OutputCounts = useMemo(() => counts(b64Output), [b64Output]);
   function resetB64() { setB64Input(""); }
   function swapB64() {
-    if (!b64Output) return;
-    setB64Input(b64Output);
+    const next =
+      debouncedB64Input === b64Input ? b64Output : computeBase64(b64Input, b64Mode, b64UrlSafe).value;
+    if (!next) return;
+    setB64Input(next);
     setB64Mode((m) => (m === "encode" ? "decode" : "encode"));
   }
 
@@ -181,12 +220,15 @@ export default function EncodeQR() {
 
   // Capacity accounting: the encoder decides what fits, so digits-only text
   // longer than the byte-mode limit is not refused.
-  const qrBytes = useMemo(() => te.encode(qrText).length, [qrText]);
+  const qrBytes = useMemo(() => utf8ByteLength(qrText), [qrText]);
   const qrFitResult = useMemo(() => qrFit(qrText, qrBytes, qrEcc), [qrText, qrBytes, qrEcc]);
   const qrOverCapacity = !qrFitResult.fits;
   const qrCapacityHint = qrCapacityText(qrBytes, qrEcc, qrFitResult);
 
   const qrUrl = useMemo(() => asHttpUrl(qrText), [qrText]);
+
+  // Warm the QR encoder chunk when idle so offline visits to the QR tab work.
+  useEffect(() => whenIdle(() => { void loadQrCode().catch(() => {}); }), []);
 
   const generateQR = useCallback(async () => {
     const gen = ++qrGenRef.current;
@@ -207,6 +249,8 @@ export default function EncodeQR() {
     const size = clampQrSize(qrSizeInput);
     try {
       setQrError("");
+      const QRCode = await loadQrCode();
+      if (gen !== qrGenRef.current) return;
       if (qrFormat === "png") {
         const url = await QRCode.toDataURL(qrText, {
           errorCorrectionLevel: qrEcc,
@@ -237,14 +281,15 @@ export default function EncodeQR() {
     }
   }, [qrText, qrSizeInput, qrEcc, qrFormat, qrMargin, qrKey, qrOverCapacity]);
 
-  // Debounced auto-generation. Re-running on format change also clears the
-  // previous (stale) preview, since only one of png/svg is ever set.
+  // Debounced auto-generation only while the QR tab is active, so URL/Base64
+  // visits skip downloading and rasterizing an invisible QR code.
   useEffect(() => {
+    if (tab !== "qr") return;
     const id = setTimeout(() => {
       void generateQR();
     }, 300);
     return () => { clearTimeout(id); qrGenRef.current += 1; };
-  }, [generateQR]);
+  }, [tab, generateQR]);
 
   function resetQr() {
     setQrText("");
@@ -385,7 +430,7 @@ export default function EncodeQR() {
             <Field
               label="Input"
               htmlFor="url-input"
-              hint={counts(urlInput)}
+              hint={urlInputCounts}
             >
               <textarea
                 id="url-input"
@@ -399,7 +444,11 @@ export default function EncodeQR() {
             <div className="flex flex-col gap-1.5">
               <ResultPanel
                 title="Output"
-                copyValue={urlOutput}
+                copyValue={
+                  urlOutput || urlInput
+                    ? () => (debouncedUrlInput === urlInput ? urlOutput : computeUrl(urlInput, urlMode).value)
+                    : ""
+                }
                 bodyClassName="p-0"
               >
                 <Label htmlFor="url-output" className="sr-only">
@@ -413,7 +462,7 @@ export default function EncodeQR() {
                   placeholder="Result appears here"
                 />
               </ResultPanel>
-              <p className="text-xs text-muted-foreground">{counts(urlOutput)}</p>
+              <p className="text-xs text-muted-foreground">{urlOutputCounts}</p>
             </div>
           </div>
 
@@ -465,7 +514,7 @@ export default function EncodeQR() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <Field label="Input" htmlFor="b64-input" hint={counts(b64Input)}>
+            <Field label="Input" htmlFor="b64-input" hint={b64InputCounts}>
               <textarea
                 id="b64-input"
                 className="w-full min-h-[160px] resize-y px-4 py-3 font-mono text-sm"
@@ -478,7 +527,14 @@ export default function EncodeQR() {
             <div className="flex flex-col gap-1.5">
               <ResultPanel
                 title="Output"
-                copyValue={b64Output}
+                copyValue={
+                  b64Output || b64Input
+                    ? () =>
+                        debouncedB64Input === b64Input
+                          ? b64Output
+                          : computeBase64(b64Input, b64Mode, b64UrlSafe).value
+                    : ""
+                }
                 bodyClassName="p-0"
               >
                 <Label htmlFor="b64-output" className="sr-only">
@@ -492,7 +548,7 @@ export default function EncodeQR() {
                   placeholder="Result appears here"
                 />
               </ResultPanel>
-              <p className="text-xs text-muted-foreground">{counts(b64Output)}</p>
+              <p className="text-xs text-muted-foreground">{b64OutputCounts}</p>
             </div>
           </div>
 
@@ -626,16 +682,15 @@ export default function EncodeQR() {
                   </p>
                 )}
                 {qrUrl && (qrPngDataUrl || qrSvg) && (
-                  <Button asChild variant="link" size="sm">
-                    <a
-                      href={qrUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={qrUrl}
-                    >
-                      Open ↗
-                    </a>
-                  </Button>
+                  <a
+                    href={qrUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={qrUrl}
+                    className={buttonVariants({ variant: "link", size: "sm" })}
+                  >
+                    Open ↗
+                  </a>
                 )}
               </div>
             </ResultPanel>

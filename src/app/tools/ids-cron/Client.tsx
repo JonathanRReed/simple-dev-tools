@@ -1,12 +1,12 @@
 "use client";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { describeCron } from "@/lib/cron-text";
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ulid } from "ulid";
-import { CronExpressionParser } from "cron-parser";
 import { RefreshCw, RotateCcw } from "lucide-react";
 
 import type { ToolShortcut } from "@/components/KeyboardShortcuts";
 import ToolShell from "@/components/tool/ToolShell";
+import type { CronEvaluation } from "@/lib/cron-eval";
+import { whenIdle } from "@/lib/idle";
 import { readShareParams } from "@/lib/share";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useStoredState } from "@/hooks/use-stored-state";
@@ -80,6 +80,42 @@ type GenKind = "uuid" | "ulid";
 const LS_EXPR = "sdt:ids-cron:expr";
 const LS_TAB = "sdt:ids-cron:tab";
 const DEFAULT_CRON = "*/5 * * * *";
+
+type CronEvalFn = (cron: string) => CronEvaluation;
+let cachedCronEval: CronEvalFn | null = null;
+let cronEvalPromise: Promise<CronEvalFn> | null = null;
+const cronListeners = new Set<() => void>();
+
+function loadCronEval(): Promise<CronEvalFn> {
+  if (cachedCronEval) return Promise.resolve(cachedCronEval);
+  cronEvalPromise ??= import("@/lib/cron-eval").then(
+    (mod) => {
+      cachedCronEval = mod.evaluateCron;
+      for (const notify of cronListeners) notify();
+      return mod.evaluateCron;
+    },
+    (error) => {
+      cronEvalPromise = null;
+      throw error;
+    }
+  );
+  return cronEvalPromise;
+}
+
+function subscribeCronEval(notify: () => void) {
+  cronListeners.add(notify);
+  return () => {
+    cronListeners.delete(notify);
+  };
+}
+
+function useCronEvalLoaded(): boolean {
+  return useSyncExternalStore(
+    subscribeCronEval,
+    () => cachedCronEval !== null,
+    () => false
+  );
+}
 
 /** Resolved IANA timezone label for the browser (e.g. "America/New_York"). */
 function localTimeZone(): string {
@@ -181,42 +217,16 @@ export default function IDsCronTool() {
     setBulkGenKind(bulkKind);
   }
 
-  const cronDesc = useMemo(() => {
-    try {
-      return { ok: true as const, text: describeCron(cron) };
-    } catch (e) {
-      // cronstrue throws a plain string (e.g. "Error: cron expression is empty"),
-      // not an Error instance, so handle string throws and strip the prefix.
-      const message =
-        typeof e === "string"
-          ? e.replace(/^Error:\s*/, "")
-          : e instanceof Error
-          ? e.message
-          : "Invalid cron";
-      return { ok: false as const, error: message };
-    }
-  }, [cron]);
+  const cronReady = useCronEvalLoaded();
+  useEffect(() => {
+    if (tab === "cron") void loadCronEval().catch(() => {});
+  }, [tab]);
+  useEffect(() => whenIdle(() => { void loadCronEval().catch(() => {}); }), []);
 
-  const cronRuns = useMemo(() => {
-    try {
-      // Interpret the schedule in UTC so the listed times match both the "(UTC)"
-      // label and the timezone-agnostic description above.
-      const it = CronExpressionParser.parse(cron, { tz: "UTC" });
-      const out: string[] = [];
-      // Same occurrences rendered in the browser's local timezone for quick
-      // "when does this fire for me" reference.
-      const local: string[] = [];
-      for (let i = 0; i < 5; i++) {
-        const d = it.next().toDate();
-        out.push(d.toISOString().replace(".000Z", "Z"));
-        local.push(d.toLocaleString(undefined, { hour12: false }));
-      }
-      return { ok: true as const, runs: out, localRuns: local };
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Invalid cron";
-      return { ok: false as const, error: message };
-    }
-  }, [cron]);
+  const cronEval = useMemo<CronEvaluation | null>(() => {
+    if (!cronReady || !cachedCronEval) return null;
+    return cachedCronEval(cron);
+  }, [cron, cronReady]);
 
   // Resolved lazily on first render; falls back to "Local" during SSR/static
   // export (or if Intl is unavailable) so the title never disagrees with the
@@ -225,15 +235,8 @@ export default function IDsCronTool() {
     typeof window === "undefined" ? "Local" : localTimeZone()
   );
 
-  // The description (cronstrue) and the schedule (cron-parser) are independent
-  // parsers; treat the expression as valid only when BOTH agree so the two
-  // panels never contradict each other.
-  const cronValid = cronDesc.ok && cronRuns.ok;
-  const cronError = !cronRuns.ok
-    ? (cronRuns as { error: string }).error
-    : !cronDesc.ok
-    ? (cronDesc as { error: string }).error
-    : null;
+  const cronValid = cronEval === null ? true : cronEval.ok;
+  const cronError = cronEval && !cronEval.ok ? cronEval.error : null;
 
   const presets = [
     { label: "Every minute", expr: "* * * * *" },
@@ -483,24 +486,26 @@ export default function IDsCronTool() {
               </div>
             </div>
 
-            {cronValid && cronDesc.ok && cronRuns.ok ? (
+            {cronEval === null ? (
+              <p className="text-sm text-muted-foreground">Loading cron parser…</p>
+            ) : cronEval.ok ? (
               <>
                 <ResultPanel title="Description">
-                  <p className="text-sm">{cronDesc.text}</p>
+                  <p className="text-sm">{cronEval.text}</p>
                 </ResultPanel>
                 <ResultPanel
                   title="Next 5 runs (UTC)"
-                  copyValue={() => cronRuns.runs.join("\n")}
+                  copyValue={() => cronEval.runs.join("\n")}
                   mono
                 >
-                  {cronRuns.runs.join("\n")}
+                  {cronEval.runs.join("\n")}
                 </ResultPanel>
                 <ResultPanel
                   title={`Next 5 runs (${localZone})`}
-                  copyValue={() => cronRuns.localRuns.join("\n")}
+                  copyValue={() => cronEval.localRuns.join("\n")}
                   mono
                 >
-                  {cronRuns.localRuns.join("\n")}
+                  {cronEval.localRuns.join("\n")}
                 </ResultPanel>
               </>
             ) : (

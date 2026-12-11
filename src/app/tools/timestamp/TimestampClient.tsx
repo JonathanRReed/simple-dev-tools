@@ -267,10 +267,6 @@ export default function TimestampClient() {
 
   const toolbar = (
     <>
-      <Button variant="default" size="sm" onClick={setNowMoment}>
-        <Clock aria-hidden="true" />
-        Now
-      </Button>
       <Button variant="secondary" size="sm" onClick={loadSample}>
         <Sparkles aria-hidden="true" />
         Sample
@@ -297,37 +293,34 @@ export default function TimestampClient() {
             <option value="microseconds">Unix microseconds</option>
             <option value="nanoseconds">Unix nanoseconds</option>
           </select>
-          <p className="mt-2 text-xs text-muted-foreground">Pick a unit for dates right around 1970, where the raw number could be seconds or milliseconds.</p>
         </Field>
         <Field
           label="Moment"
           htmlFor="timestamp-input"
-          hint={
-            <span id="timestamp-hint">
-              Unix epoch (seconds, ms, µs or ns) or any parseable date string: ISO 8601,
-              RFC 2822, etc. Auto reads 16 digits as µs and 19 as ns.
-            </span>
-          }
           action={
-            fields ? (
-              <Badge variant="outline">{unit === "auto" && fields.detected !== "string" ? `Read as ${DETECTION_LABEL[fields.detected]}` : DETECTION_LABEL[fields.detected]}</Badge>
-            ) : null
+            <>
+              {fields ? (
+                <Badge variant="outline">{unit === "auto" && fields.detected !== "string" ? `Read as ${DETECTION_LABEL[fields.detected]}` : DETECTION_LABEL[fields.detected]}</Badge>
+              ) : null}
+              <Button size="sm" onClick={setNowMoment}>
+                <Clock aria-hidden="true" />
+                Now
+              </Button>
+            </>
           }
         >
           <Input
             id="timestamp-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="1700000000, 2024-03-14T15:09:26Z, or Mar 14 2024"
+            placeholder={unit === "auto" ? "Unix timestamp or date" : "Unix timestamp"}
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
             autoCorrect="off"
             className="font-mono"
             aria-invalid={showError}
-            aria-describedby={
-              showError ? "timestamp-hint timestamp-error" : "timestamp-hint"
-            }
+            aria-describedby={showError ? "timestamp-error" : undefined}
           />
         </Field>
 
@@ -366,11 +359,6 @@ export default function TimestampClient() {
               </span>
             </ResultPanel>
           </div>
-        ) : !hasInput ? (
-          <Alert variant="info">
-            Enter a moment above, or hit <span className="font-mono">Now</span> /{" "}
-            <span className="font-mono">Sample</span> to see every representation.
-          </Alert>
         ) : null}
 
         {fields ? (

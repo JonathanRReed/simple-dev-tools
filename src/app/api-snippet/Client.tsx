@@ -275,7 +275,7 @@ export default function ApiSnippetClient() {
                 id={urlId}
                 type="text"
                 inputMode="url"
-                placeholder="https://api.example.com/v1/users"
+                placeholder="https://api.example.com"
                 className="font-mono"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
@@ -285,7 +285,7 @@ export default function ApiSnippetClient() {
 
           <Field
             label="Query parameters"
-            hint="Added to the endpoint URL. Keys and values get URL encoded, and blank names are skipped."
+            hint={params.some((row) => !row.key.trim()) ? "The URL skips blank parameter names." : undefined}
             action={
               <Button
                 type="button"
@@ -298,11 +298,7 @@ export default function ApiSnippetClient() {
               </Button>
             }
           >
-            {params.length === 0 ? (
-              <p className="font-mono text-xs text-muted-foreground">
-                No query parameters.
-              </p>
-            ) : (
+            {params.length > 0 ? (
               <div className="flex flex-col gap-2">
                 {params.map((row, i) => (
                   <div key={row.id} className="flex items-center gap-2">
@@ -334,12 +330,12 @@ export default function ApiSnippetClient() {
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </Field>
 
           <Field
             label="Headers"
-            hint="Adds Content-Type: application/json automatically when there is a body and you didn't set one."
+            hint={result.ok && !bodyOmitted && body.trim() ? "The snippets use application/json unless you set Content-Type." : undefined}
             action={
               <Button
                 type="button"
@@ -352,11 +348,7 @@ export default function ApiSnippetClient() {
               </Button>
             }
           >
-            {headers.length === 0 ? (
-              <p className="font-mono text-xs text-muted-foreground">
-                No custom headers.
-              </p>
-            ) : (
+            {headers.length > 0 ? (
               <div className="flex flex-col gap-2">
                 {headers.map((row, i) => (
                   <div key={row.id} className="flex items-center gap-2">
@@ -388,7 +380,7 @@ export default function ApiSnippetClient() {
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
             {droppedHeaderRows > 0 ? (
               <p className="text-xs text-muted-foreground">
                 {droppedHeaderRows === 1
@@ -406,43 +398,38 @@ export default function ApiSnippetClient() {
           <Field
             label="Bearer token"
             htmlFor={authId}
-            hint="Adds an Authorization: Bearer <token> header to every snippet."
           >
             <Input
               id={authId}
               type="text"
-              placeholder="optional access token"
+              placeholder="Optional access token"
               className="font-mono"
               value={authToken}
               onChange={(e) => setAuthToken(e.target.value)}
             />
           </Field>
 
-          <Field
-            label="Request body (JSON)"
-            htmlFor={bodyId}
-            hint={
-              bodyOmitted
+          <FileDrop
+            field={{
+              label: "Request body (JSON)",
+              htmlFor: bodyId,
+              hint: bodyOmitted
                 ? `Body omitted from all snippets: ${method} requests cannot carry a body.`
-                : "Optional for any method. Checked as JSON, then copied into every snippet byte for byte."
-            }
-            error={parseError ?? undefined}
+                : undefined,
+              error: parseError ?? undefined,
+            }}
+            onFileText={handleBodyFile}
+            accept=".json,application/json"
+            label="Import JSON"
           >
-            <FileDrop
-              onFileText={handleBodyFile}
-              accept=".json,application/json"
-              label="Import JSON"
-              className="relative"
-            >
-              <textarea
-                id={bodyId}
-                className="min-h-[140px] w-full px-3 py-2 text-sm font-mono"
-                placeholder={'{\n  "name": "value",\n  "active": true\n}'}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-              />
-            </FileDrop>
-          </Field>
+            <textarea
+              id={bodyId}
+              className="min-h-[140px] w-full px-3 py-2 text-sm font-mono"
+              placeholder={'{\n  "name": "value",\n  "active": true\n}'}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </FileDrop>
         </div>
 
         <div className="flex flex-col gap-4">

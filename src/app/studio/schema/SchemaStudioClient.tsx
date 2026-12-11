@@ -160,7 +160,9 @@ export default function SchemaStudioClient() {
   const [typesError, setTypesError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
 
-  const parsed = useMemo(() => parseInput(source, format), [source, format]);
+  // Small specs parse immediately; large specs debounce so typing stays responsive.
+  const debouncedSource = useDebounced(source, source.length > 4096 ? 200 : 0);
+  const parsed = useMemo(() => parseInput(debouncedSource, format), [debouncedSource, format]);
 
   // Single shared JSON-Schema source, used by BOTH the Validate tab and the
   // JSON-Schema -> Types route (previously two competing inputs).
@@ -170,8 +172,11 @@ export default function SchemaStudioClient() {
   const [validateResult, setValidateResult] = useState<{ ok: boolean; errors: any[] | null; undecidable?: string | null } | null>(null);
   const [validating, setValidating] = useState(false);
   const validationGeneration = useRef(0);
-  const [validatedKey, setValidatedKey] = useState("");
-  const validationKey = JSON.stringify([schemaText, dataText]);
+  const [validatedInputs, setValidatedInputs] = useState<{ schema: string; data: string } | null>(null);
+  const validationUpToDate =
+    validatedInputs !== null &&
+    validatedInputs.schema === schemaText &&
+    validatedInputs.data === dataText;
 
   // URL hash share state takes precedence over initial state.
   useEffect(() => {
@@ -264,7 +269,7 @@ export default function SchemaStudioClient() {
       })
       .finally(() => {
         if (!cancelled && generation === validationGeneration.current) {
-          setValidatedKey(JSON.stringify([debouncedInputs.schema, debouncedInputs.data]));
+          setValidatedInputs({ schema: debouncedInputs.schema, data: debouncedInputs.data });
           setValidating(false);
         }
       });
@@ -299,7 +304,7 @@ export default function SchemaStudioClient() {
         setValidateResult(null);
       } finally {
         if (generation === validationGeneration.current) {
-          setValidatedKey(JSON.stringify([schemaText, dataText]));
+          setValidatedInputs({ schema: schemaText, data: dataText });
           setValidating(false);
         }
       }
@@ -538,9 +543,9 @@ export default function SchemaStudioClient() {
         </TabsList>
 
         <TabsContent value="source">
-          <div className="grid w-full grid-cols-1 gap-4 md:grid-cols-[150px_1fr]">
+          <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-[100px_minmax(0,1fr)]">
             <Field label="Format" className="md:pt-1">
-              <div className="flex gap-4 md:flex-col md:gap-2">
+              <div className="flex gap-4 lg:flex-col lg:gap-2">
                 <label className="flex items-center gap-2 font-mono text-sm">
                   <input
                     type="radio"
@@ -567,26 +572,28 @@ export default function SchemaStudioClient() {
                 <Field
                   label="Import from URL"
                   htmlFor={ids.importUrl}
-                  className="min-w-[220px] flex-1"
-                  hint="Fetches a remote .yaml or .json spec if the server allows CORS."
+                  className="min-w-0 flex-1 basis-72"
+                  hint="Import fetches the spec from the remote server."
                 >
-                  <Input
-                    id={ids.importUrl}
-                    className="font-mono"
-                    placeholder="https://example.com/openapi.yaml"
-                    value={importUrl}
-                    onChange={(e) => setImportUrl(e.target.value)}
-                  />
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id={ids.importUrl}
+                      className="min-w-0 font-mono"
+                      placeholder="https://example.com/openapi.yaml"
+                      value={importUrl}
+                      onChange={(e) => setImportUrl(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={handleImport}
+                      disabled={!importUrl || importing}
+                    >
+                      {importing ? "Importing…" : "Import"}
+                    </Button>
+                  </div>
                 </Field>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleImport}
-                  disabled={!importUrl || importing}
-                >
-                  {importing ? "Importing…" : "Import"}
-                </Button>
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:self-center">
                   <Button
                     type="button"
                     variant="secondary"
@@ -607,22 +614,20 @@ export default function SchemaStudioClient() {
 
               {importError && <Alert variant="error">{importError}</Alert>}
 
-              <Field label="Schema or OpenAPI source" htmlFor={ids.source}>
-                <FileDrop
-                  onFileText={handleFileText}
-                  accept=".json,.yaml,.yml,text/yaml,application/json"
-                  label="Import spec"
-                  className="relative"
-                >
-                  <textarea
-                    id={ids.source}
-                    className="min-h-[280px] w-full px-4 py-3 font-mono text-sm"
-                    value={source}
-                    onChange={(e) => setSource(e.target.value)}
-                    placeholder={format === "yaml" ? "Paste YAML or OpenAPI here…" : "Paste JSON or OpenAPI here…"}
-                  />
-                </FileDrop>
-              </Field>
+              <FileDrop
+                field={{ label: "Schema or OpenAPI source", htmlFor: ids.source }}
+                onFileText={handleFileText}
+                accept=".json,.yaml,.yml,text/yaml,application/json"
+                label="Import spec"
+              >
+                <textarea
+                  id={ids.source}
+                  className="min-h-[280px] w-full px-4 py-3 font-mono text-sm"
+                  value={source}
+                  onChange={(e) => setSource(e.target.value)}
+                  placeholder={format === "yaml" ? "Paste YAML or OpenAPI here…" : "Paste JSON or OpenAPI here…"}
+                />
+              </FileDrop>
 
               {!parsed.error && !parsed.empty && !parsed.isOpenAPI && (typeof parsed.value === "object" || typeof parsed.value === "boolean") && (
                 <Button type="button" variant="secondary" onClick={() => {
@@ -717,7 +722,7 @@ export default function SchemaStudioClient() {
                 />
               </Field>
               <ResultPanel title="Result">
-                {schemaText.trim() && dataText.trim() && (validatedKey !== validationKey || validating) ? (
+                {schemaText.trim() && dataText.trim() && (!validationUpToDate || validating) ? (
                   <p className="text-sm text-muted-foreground">Validating…</p>
                 ) : validatorError ? (
                   <Alert variant="error">{validatorError}</Alert>

@@ -39,11 +39,19 @@ function makeTokens(): { out: Token[]; push: (kind: TokenKind, text: string) => 
 function scan(text: string, rules: Rule[]): Token[] {
   const { out, push } = makeTokens();
   let i = 0;
+  let plainStart = -1;
+  const flushPlain = (end: number) => {
+    if (plainStart !== -1) {
+      push("plain", text.slice(plainStart, end));
+      plainStart = -1;
+    }
+  };
   outer: while (i < text.length) {
     for (const rule of rules) {
       rule.re.lastIndex = i;
       const m = rule.re.exec(text);
       if (m && m[0].length > 0) {
+        flushPlain(i);
         if (typeof rule.kind === "function") {
           for (const t of rule.kind(m)) push(t.kind, t.text);
         } else {
@@ -53,71 +61,194 @@ function scan(text: string, rules: Rule[]): Token[] {
         continue outer;
       }
     }
-    push("plain", text[i]);
+    if (plainStart === -1) plainStart = i;
     i += 1;
   }
+  flushPlain(text.length);
   return out;
 }
 
 const DQ = String.raw`"(?:[^"\\\n]|\\.)*"`;
 const SQ = String.raw`'(?:[^'\\\n]|\\.)*'`;
 const NUMBER = String.raw`-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b`;
+const NUMBER_STICKY = new RegExp(NUMBER, "y");
 
-const JSON_RULES: Rule[] = [
-  {
-    re: new RegExp(`(${DQ})(\\s*)(:)`, "y"),
-    kind: (m) => [
-      { kind: "key", text: m[1] },
-      { kind: "plain", text: m[2] },
-      { kind: "punctuation", text: m[3] },
-    ],
-  },
-  { re: new RegExp(DQ, "y"), kind: "string" },
-  { re: new RegExp(NUMBER, "y"), kind: "number" },
-  { re: /\b(?:true|false|null)\b/y, kind: "literal" },
-  { re: /[{}[\],:]/y, kind: "punctuation" },
-  { re: /[A-Za-z_]\w*/y, kind: "plain" },
-];
+function isWs(code: number): boolean {
+  return code === 32 || code === 10 || code === 13 || code === 9 || code === 12 || code === 11;
+}
+
+function isIdentStart(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+}
+
+function isIdentChar(code: number): boolean {
+  return isIdentStart(code) || (code >= 48 && code <= 57);
+}
+
+/** Fast character-switched JSON tokenizer matching the original JSON_RULES output. */
+function tokenizeJson(text: string): Token[] {
+  const { out, push } = makeTokens();
+  const len = text.length;
+  let i = 0;
+  let plainStart = -1;
+  const flushPlain = (end: number) => {
+    if (plainStart !== -1) {
+      push("plain", text.slice(plainStart, end));
+      plainStart = -1;
+    }
+  };
+
+  while (i < len) {
+    const code = text.charCodeAt(i);
+
+    if (isWs(code)) {
+      if (plainStart === -1) plainStart = i;
+      i++;
+      while (i < len && isWs(text.charCodeAt(i))) i++;
+      continue;
+    }
+
+    if (code === 34 /* " */) {
+      let j = i + 1;
+      let closed = false;
+      while (j < len) {
+        const ch = text.charCodeAt(j);
+        if (ch === 10 /* \n */) break;
+        if (ch === 92 /* \ */) {
+          j += 2;
+          continue;
+        }
+        if (ch === 34 /* " */) {
+          closed = true;
+          j++;
+          break;
+        }
+        j++;
+      }
+      if (closed) {
+        flushPlain(i);
+        let k = j;
+        while (k < len && isWs(text.charCodeAt(k))) k++;
+        if (k < len && text.charCodeAt(k) === 58 /* : */) {
+          push("key", text.slice(i, j));
+          if (k > j) push("plain", text.slice(j, k));
+          push("punctuation", ":");
+          i = k + 1;
+        } else {
+          push("string", text.slice(i, j));
+          i = j;
+        }
+        continue;
+      }
+      if (plainStart === -1) plainStart = i;
+      i++;
+      continue;
+    }
+
+    if (
+      code === 123 /* { */ ||
+      code === 125 /* } */ ||
+      code === 91 /* [ */ ||
+      code === 93 /* ] */ ||
+      code === 44 /* , */ ||
+      code === 58 /* : */
+    ) {
+      flushPlain(i);
+      push("punctuation", text[i]);
+      i++;
+      continue;
+    }
+
+    if (code === 45 /* - */ || (code >= 48 && code <= 57)) {
+      NUMBER_STICKY.lastIndex = i;
+      const m = NUMBER_STICKY.exec(text);
+      if (m) {
+        flushPlain(i);
+        push("number", m[0]);
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    if (isIdentStart(code)) {
+      let j = i + 1;
+      while (j < len && isIdentChar(text.charCodeAt(j))) j++;
+      const word = text.slice(i, j);
+      if (word === "true" || word === "false" || word === "null") {
+        flushPlain(i);
+        push("literal", word);
+      } else {
+        if (plainStart === -1) plainStart = i;
+      }
+      i = j;
+      continue;
+    }
+
+    if (plainStart === -1) plainStart = i;
+    i++;
+  }
+
+  flushPlain(len);
+  return out;
+}
+
+const YAML_COMMENT_RE = /^(\s*)(#.*)$/;
+const YAML_LEAD_RE = /^(\s*)((?:-\s+)*)/;
+const YAML_KEY_RE = new RegExp(`^(${DQ}|${SQ}|[^\\s"'#][^:#\\n]*?)(:)(?=\\s|$)`);
+const YAML_WS_RE = /^\s*/;
+const YAML_LITERAL_RE = /^(?:true|false|null|~)$/;
+const YAML_NUMBER_RE = new RegExp(`^${NUMBER}$`);
+const YAML_INF_NAN_RE = /^[-+]?\.(?:inf|nan)$/i;
+const YAML_PUNCT_RE = /^[|>][-+]?\d*$|^[[\]{}]+$/;
 
 /** YAML as the `yaml` package emits it: one construct per line. */
 function tokenizeYaml(text: string): Token[] {
   const { out, push } = makeTokens();
-  const lines = text.split(/(\n)/);
-  for (const line of lines) {
-    if (line === "\n") {
-      push("plain", line);
-      continue;
+  let start = 0;
+  const len = text.length;
+  while (start <= len) {
+    const nl = text.indexOf("\n", start);
+    const end = nl === -1 ? len : nl;
+    const line = text.slice(start, end);
+
+    if (line.length > 0) {
+      const comment = YAML_COMMENT_RE.exec(line);
+      if (comment) {
+        push("plain", comment[1]);
+        push("comment", comment[2]);
+      } else {
+        let rest = line;
+        const lead = YAML_LEAD_RE.exec(rest)!;
+        push("plain", lead[1]);
+        push("punctuation", lead[2]);
+        rest = rest.slice(lead[0].length);
+        const key = YAML_KEY_RE.exec(rest);
+        if (key) {
+          push("key", key[1]);
+          push("punctuation", key[2]);
+          rest = rest.slice(key[0].length);
+        }
+        const ws = YAML_WS_RE.exec(rest)![0];
+        push("plain", ws);
+        const value = rest.slice(ws.length);
+        if (value) {
+          if (YAML_LITERAL_RE.test(value)) push("literal", value);
+          else if (YAML_NUMBER_RE.test(value) || YAML_INF_NAN_RE.test(value)) push("number", value);
+          else if (YAML_PUNCT_RE.test(value)) push("punctuation", value);
+          else push("string", value);
+        }
+      }
     }
-    const comment = /^(\s*)(#.*)$/.exec(line);
-    if (comment) {
-      push("plain", comment[1]);
-      push("comment", comment[2]);
-      continue;
-    }
-    let rest = line;
-    const lead = /^(\s*)((?:-\s+)*)/.exec(rest)!;
-    push("plain", lead[1]);
-    push("punctuation", lead[2]);
-    rest = rest.slice(lead[0].length);
-    const key = new RegExp(`^(${DQ}|${SQ}|[^\\s"'#][^:#\\n]*?)(:)(?=\\s|$)`).exec(rest);
-    if (key) {
-      push("key", key[1]);
-      push("punctuation", key[2]);
-      rest = rest.slice(key[0].length);
-    }
-    const ws = /^\s*/.exec(rest)![0];
-    push("plain", ws);
-    const value = rest.slice(ws.length);
-    if (!value) continue;
-    if (/^(?:true|false|null|~)$/.test(value)) push("literal", value);
-    else if (new RegExp(`^${NUMBER}$`).test(value) || /^[-+]?\.(?:inf|nan)$/i.test(value)) push("number", value);
-    else if (/^[|>][-+]?\d*$/.test(value) || /^[[\]{}]+$/.test(value)) push("punctuation", value);
-    else push("string", value);
+
+    if (nl === -1) break;
+    push("plain", "\n");
+    start = nl + 1;
   }
   return out;
 }
 
 const SHELL_RULES: Rule[] = [
+  { re: /\s+/y, kind: "plain" },
   { re: /^curl\b/my, kind: "function" },
   { re: /'[^']*'/y, kind: "string" },
   { re: new RegExp(DQ, "y"), kind: "string" },
@@ -129,6 +260,7 @@ const SHELL_RULES: Rule[] = [
 
 function codeRules(keywords: string, literals: string, comment: RegExp): Rule[] {
   return [
+    { re: /\s+/y, kind: "plain" },
     { re: comment, kind: "comment" },
     { re: new RegExp(DQ, "y"), kind: "string" },
     { re: new RegExp(SQ, "y"), kind: "string" },
@@ -203,7 +335,7 @@ function tokenizeQuery(text: string): Token[] {
 export function tokenize(text: string, language: CodeLanguage): Token[] {
   switch (language) {
     case "json":
-      return scan(text, JSON_RULES);
+      return tokenizeJson(text);
     case "yaml":
       return tokenizeYaml(text);
     case "shell":

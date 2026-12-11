@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 
 import type { ToolShortcut } from "@/components/KeyboardShortcuts";
@@ -64,6 +64,74 @@ function refreshDisplay(row: Row, showDecoded: boolean, spacePlus: boolean): Row
   };
 }
 
+const QueryParamRow = memo(function QueryParamRow({
+  row,
+  index,
+  baseId,
+  onUpdateKey,
+  onUpdateValue,
+  onRemove,
+}: {
+  row: Row;
+  index: number;
+  baseId: string;
+  onUpdateKey: (id: string, next: string) => void;
+  onUpdateValue: (id: string, next: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const keyId = `${baseId}-key-${row.id}`;
+  const valId = `${baseId}-val-${row.id}`;
+  return (
+    <tr className="border-b border-border last:border-b-0">
+      <td className="p-2">
+        <label htmlFor={keyId} className="sr-only">
+          Parameter {index + 1} key
+        </label>
+        <Input
+          id={keyId}
+          value={row.keyInput}
+          onChange={(e) => onUpdateKey(row.id, e.target.value)}
+          placeholder="key"
+          spellCheck={false}
+          className={cn(
+            "font-mono text-sm",
+            (row.keyError || row.keyRaw !== null) && "border-destructive"
+          )}
+          aria-invalid={row.keyError || row.keyRaw !== null}
+        />
+      </td>
+      <td className="p-2">
+        <label htmlFor={valId} className="sr-only">
+          Parameter {index + 1} value
+        </label>
+        <Input
+          id={valId}
+          value={row.valueInput}
+          onChange={(e) => onUpdateValue(row.id, e.target.value)}
+          placeholder="value"
+          spellCheck={false}
+          className={cn(
+            "font-mono text-sm",
+            (row.valueError || row.valueRaw !== null) && "border-destructive"
+          )}
+          aria-invalid={row.valueError || row.valueRaw !== null}
+        />
+      </td>
+      <td className="p-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Remove parameter ${index + 1}`}
+          onClick={() => onRemove(row.id)}
+        >
+          <Trash2 className="size-4" aria-hidden="true" />
+        </Button>
+      </td>
+    </tr>
+  );
+});
+
 export default function QueryClient() {
   const [input, setInput, clearInput, loadInput] = useStoredState(STORAGE_KEY, "");
   const [rows, setRows] = useState<Row[]>([]);
@@ -75,6 +143,10 @@ export default function QueryClient() {
   // When row edits write back to `input`, the input→rows parse effect must
   // skip one run so row identity (and input focus) is preserved.
   const skipParseRef = useRef(false);
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
 
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
@@ -153,7 +225,7 @@ export default function QueryClient() {
 
   const addRow = useCallback(() => {
     commitRows([
-      ...rows,
+      ...rowsRef.current,
       {
         id: newId(),
         key: "",
@@ -167,19 +239,19 @@ export default function QueryClient() {
         hasValue: true,
       },
     ]);
-  }, [commitRows, rows]);
+  }, [commitRows]);
 
   const removeRow = useCallback(
     (id: string) => {
-      commitRows(rows.filter((row) => row.id !== id));
+      commitRows(rowsRef.current.filter((row) => row.id !== id));
     },
-    [commitRows, rows]
+    [commitRows]
   );
 
   const updateKey = useCallback(
     (id: string, next: string) => {
       commitRows(
-        rows.map((row) => {
+        rowsRef.current.map((row) => {
           if (row.id !== id) return row;
 
           if (showDecoded) {
@@ -195,13 +267,13 @@ export default function QueryClient() {
         })
       );
     },
-    [commitRows, rows, showDecoded, spacePlus]
+    [commitRows, showDecoded, spacePlus]
   );
 
   const updateValue = useCallback(
     (id: string, next: string) => {
       commitRows(
-        rows.map((row) => {
+        rowsRef.current.map((row) => {
           if (row.id !== id) return row;
 
           if (showDecoded) {
@@ -217,7 +289,7 @@ export default function QueryClient() {
         })
       );
     },
-    [commitRows, rows, showDecoded, spacePlus]
+    [commitRows, showDecoded, spacePlus]
   );
 
   const handleSample = useCallback(() => {
@@ -282,12 +354,13 @@ export default function QueryClient() {
             <HighlightField
               id={`${baseId}-source`}
               value={input}
+              plain={input.length > 24_000}
               onChange={(e) => setInput(e.target.value)}
               spellCheck={false}
               placeholder="Paste a query string, full URL, or form body…"
               className="min-h-[120px] resize-y"
             >
-              <Highlighted text={input} language="query" />
+              <Highlighted text={input} language="query" limit={24_000} />
             </HighlightField>
           </Field>
 
@@ -427,62 +500,17 @@ export default function QueryClient() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row, i) => {
-                    const keyId = `${baseId}-key-${row.id}`;
-                    const valId = `${baseId}-val-${row.id}`;
-                    return (
-                      <tr
-                        key={row.id}
-                        className="border-b border-border last:border-b-0"
-                      >
-                        <td className="p-2">
-                          <label htmlFor={keyId} className="sr-only">
-                            Parameter {i + 1} key
-                          </label>
-                          <Input
-                            id={keyId}
-                            value={row.keyInput}
-                            onChange={(e) => updateKey(row.id, e.target.value)}
-                            placeholder="key"
-                            spellCheck={false}
-                            className={cn(
-                              "font-mono text-sm",
-                              (row.keyError || row.keyRaw !== null) && "border-destructive"
-                            )}
-                            aria-invalid={row.keyError || row.keyRaw !== null}
-                          />
-                        </td>
-                        <td className="p-2">
-                          <label htmlFor={valId} className="sr-only">
-                            Parameter {i + 1} value
-                          </label>
-                          <Input
-                            id={valId}
-                            value={row.valueInput}
-                            onChange={(e) => updateValue(row.id, e.target.value)}
-                            placeholder="value"
-                            spellCheck={false}
-                            className={cn(
-                              "font-mono text-sm",
-                              (row.valueError || row.valueRaw !== null) && "border-destructive"
-                            )}
-                            aria-invalid={row.valueError || row.valueRaw !== null}
-                          />
-                        </td>
-                        <td className="p-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Remove parameter ${i + 1}`}
-                            onClick={() => removeRow(row.id)}
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {rows.map((row, i) => (
+                    <QueryParamRow
+                      key={row.id}
+                      row={row}
+                      index={i}
+                      baseId={baseId}
+                      onUpdateKey={updateKey}
+                      onUpdateValue={updateValue}
+                      onRemove={removeRow}
+                    />
+                  ))}
                 </tbody>
               </table>
               {rows.length === 0 && (

@@ -5,7 +5,8 @@ import { Home, RotateCcw } from 'lucide-react';
 
 import PageHeader from '@/components/layout/PageHeader';
 import ToolPage from '@/components/layout/ToolPage';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 export default function Error({
   error,
@@ -40,14 +41,12 @@ export default function Error({
           <RotateCcw className="size-4" aria-hidden="true" />
           Try again
         </Button>
-        <Button asChild variant="outline" className="gap-2">
-          {/* A full document load reapplies the route-specific CSP. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/">
-            <Home className="size-4" aria-hidden="true" />
-            Back to all tools
-          </a>
-        </Button>
+        {/* A full document load reapplies the route-specific CSP. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/" className={cn(buttonVariants({ variant: 'outline' }), 'gap-2')}>
+          <Home className="size-4" aria-hidden="true" />
+          Back to all tools
+        </a>
       </div>
     </ToolPage>
   );
