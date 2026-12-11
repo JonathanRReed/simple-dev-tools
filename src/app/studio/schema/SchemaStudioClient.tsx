@@ -160,9 +160,10 @@ export default function SchemaStudioClient() {
   const [typesError, setTypesError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
 
-  // Small specs parse immediately; large specs debounce so typing stays responsive.
+  // Debounce while typing, but use the latest edit as soon as the user leaves Source.
   const debouncedSource = useDebounced(source, source.length > 4096 ? 200 : 0);
-  const parsed = useMemo(() => parseInput(debouncedSource, format), [debouncedSource, format]);
+  const currentSource = tab === "source" ? debouncedSource : source;
+  const parsed = useMemo(() => parseInput(currentSource, format), [currentSource, format]);
 
   // Single shared JSON-Schema source, used by BOTH the Validate tab and the
   // JSON-Schema -> Types route (previously two competing inputs).

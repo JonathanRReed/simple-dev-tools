@@ -193,6 +193,29 @@ test('Markdown removes form and background media while keeping readonly task che
   await expect(preview.locator('input[type=checkbox]')).toBeDisabled();
 });
 
+test('Types uses the latest large OpenAPI spec before the edit debounce ends', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/studio/schema/');
+  const source = page.getByRole('textbox', { name: 'Schema or OpenAPI source', exact: true });
+  await expect(source).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
+  await source.fill([
+    'openapi: 3.0.3',
+    'info:',
+    '  title: Test',
+    '  version: 1.0.0',
+    '  description: ' + 'x'.repeat(4500),
+    'paths: {}',
+    'components:',
+    '  schemas:',
+    '    LatestSpec:',
+    '      type: string',
+  ].join('\n'));
+  await page.getByRole('tab', { name: 'Types', exact: true }).click();
+  await page.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'TypeScript output', exact: true })).toHaveValue('export type LatestSpec = string;');
+});
+
 test('schema arrays preserve union element precedence', async ({ page }) => {
   await page.goto('/studio/schema/');
   await page.getByRole('radio', { name: 'JSON', exact: true }).check();
