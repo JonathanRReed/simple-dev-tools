@@ -14,7 +14,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "well inline-flex flex-wrap items-stretch gap-1 p-1",
+      "well inline-flex max-w-full flex-wrap items-stretch gap-1 p-1",
       className
     )}
     {...props}
@@ -31,7 +31,7 @@ const TabsTrigger = React.forwardRef<
     className={cn(
       // A segmented switch: the track is a well, the selected segment is a
       // raised cap with a lit bar under its label.
-      "relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors",
+      "relative inline-flex items-center justify-center gap-2 min-h-9 rounded-md px-2 py-1.5 text-sm sm:min-h-8 sm:px-3.5 font-semibold text-muted-foreground transition-colors",
       "hover:text-foreground",
       "disabled:pointer-events-none disabled:opacity-50",
       "data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground data-[state=active]:shadow-[inset_0_1px_0_var(--glint),0_1px_2px_var(--shade-soft)]",

@@ -24,7 +24,8 @@ export default function ToolPageHeader({ href }: ToolPageHeaderProps) {
     <>
       <JsonLd data={toolJsonLd(tool)} />
       <PageHeader
-        leading={<ToolTile icon={tool.icon} hue={tool.hue} className="size-10 sm:size-11" />}
+        className="gap-2 [&_p]:text-sm sm:[&_p]:text-[0.95rem]"
+        leading={<ToolTile icon={tool.icon} hue={tool.hue} className="size-10 sm:size-11 [&>svg]:size-6" />}
         title={tool.title}
       >
         <p>{tool.description}</p>

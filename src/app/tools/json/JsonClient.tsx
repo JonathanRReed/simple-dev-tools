@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { RotateCcw, Sparkles, AlignLeft, Minimize2, ArrowDownAZ } from "lucide-react";
 import { guardDepth, parseWorkbenchSource, serializeWorkbench, sortKeysDeep } from "@/lib/workbench";
 
@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ResultPanel } from "@/components/ui/result-panel";
 import { Highlighted } from "@/components/tool/Highlighted";
@@ -19,6 +18,7 @@ import { HighlightField } from "@/components/tool/HighlightField";
 import { NO_VALUE, resolvePath } from "@/lib/json-path";
 import { readShareParams } from "@/lib/share";
 import { downloadFile } from "@/lib/download";
+import { utf8ByteLength } from "@/lib/text-metrics";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useDebounced, useStoredState } from "@/hooks/use-stored-state";
 
@@ -110,14 +110,6 @@ function topLevelCount(value: unknown): number | null {
   return null;
 }
 
-function byteSize(text: string): number {
-  if (typeof TextEncoder !== "undefined") {
-    return new TextEncoder().encode(text).length;
-  }
-  // Fallback rough estimate.
-  return text.length;
-}
-
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -135,6 +127,7 @@ export default function JsonClient() {
   const sourceFormat: Format = isFormat(storedSourceFormat) ? storedSourceFormat : "json";
   const targetFormat: Format = isFormat(storedTargetFormat) ? storedTargetFormat : "yaml";
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
 
   // URL hash share state takes precedence over localStorage (hydrated by useStoredState).
   useEffect(() => {
@@ -186,9 +179,7 @@ export default function JsonClient() {
 
   // Stats
   const stats = useMemo(() => {
-    // Treat a whitespace-only ("empty") source as 0 B so the stats line agrees
-    // with the "empty" badge.
-    const size = isEmpty ? 0 : byteSize(debouncedSource);
+    const size = isEmpty ? 0 : utf8ByteLength(debouncedSource);
     if (!isValid) {
       return { size, type: null as string | null, count: null as number | null, depth: 0 };
     }
@@ -217,10 +208,10 @@ export default function JsonClient() {
   const queryResult = useMemo<
     { kind: "idle" } | { kind: "missing" } | { kind: "value"; text: string } | { kind: "error"; message: string }
   >(() => {
-    if (query.trim() === "") return { kind: "idle" };
+    if (deferredQuery.trim() === "") return { kind: "idle" };
     if (!isValid) return { kind: "error", message: "Source is not valid; fix it to query." };
     try {
-      const resolved = resolvePath(parsed.value, query.trim());
+      const resolved = resolvePath(parsed.value, deferredQuery.trim());
       if (resolved === NO_VALUE) return { kind: "missing" };
       let text: string;
       try {
@@ -234,7 +225,7 @@ export default function JsonClient() {
       const msg = e instanceof Error ? e.message : String(e);
       return { kind: "error", message: msg };
     }
-  }, [query, isValid, parsed]);
+  }, [deferredQuery, isValid, parsed]);
 
   const applyToSource = (transform: (value: unknown) => unknown, format: Format, verb: string) => {
     if (!isValid) return;
@@ -362,35 +353,40 @@ export default function JsonClient() {
             </div>
           </div>
 
-          <Field label="Source" htmlFor="json-source" className="min-w-0">
-            <FileDrop
-              onFileText={handleFileText}
-              accept=".json,.yaml,.yml,.csv,text/csv"
-              label="Import file"
-              className="relative"
+          <FileDrop
+            field={{ label: "Source", htmlFor: "json-source" }}
+            onFileText={handleFileText}
+            accept=".json,.yaml,.yml,.csv,text/csv"
+            label="Import file"
+          >
+            <HighlightField
+              id="json-source"
+              value={source}
+              plain={sourceFormat === "csv" || source.length > 24_000}
+              onChange={(e) => setSource(e.target.value)}
+              spellCheck={false}
+              placeholder={`Paste ${sourceFormat.toUpperCase()} here…`}
+              className="min-h-44 resize-y sm:min-h-[280px]"
             >
-              <HighlightField
-                id="json-source"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                spellCheck={false}
-                placeholder={`Paste ${sourceFormat.toUpperCase()} here…`}
-                className="min-h-[280px] resize-y"
-              >
-                {sourceFormat === "csv" ? source : <Highlighted text={source} language={sourceFormat} limit={60_000} />}
-              </HighlightField>
-            </FileDrop>
-          </Field>
+              {sourceFormat === "csv" ? source : <Highlighted text={source} language={sourceFormat} limit={24_000} />}
+            </HighlightField>
+          </FileDrop>
 
-          {isEmpty ? (
-            <Alert variant="info">Paste some {sourceFormat.toUpperCase()} to get started.</Alert>
-          ) : isValid ? (
-            <Alert variant="success">
-              Valid {sourceFormat.toUpperCase()}.
-            </Alert>
-          ) : (
+          {isValid ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <span role="status" className="font-semibold text-hue-web">Valid {sourceFormat.toUpperCase()}.</span>
+              <span className="readout">{stats.type}</span>
+              {stats.count !== null ? (
+                <span className="readout">
+                  {stats.count} {stats.type === "array" ? "item" : "key"}{stats.count === 1 ? "" : "s"}
+                </span>
+              ) : null}
+              <span className="readout">depth {stats.depth}</span>
+              <span className="readout">{formatBytes(stats.size)}</span>
+            </div>
+          ) : !isEmpty ? (
             <Alert variant="error">{parsed.error || "Could not parse the source."}</Alert>
-          )}
+          ) : null}
           {isValid && parsed.warnings.map((warning) => (
             <Alert key={warning} variant="warning">{warning}</Alert>
           ))}
@@ -410,24 +406,6 @@ export default function JsonClient() {
             </Button>
           </div>
           {actionError ? <Alert variant="error">{actionError}</Alert> : null}
-
-          <div className="flex flex-wrap items-center gap-2 well px-3 py-2 font-mono text-xs text-muted-foreground">
-            <Badge variant={isValid ? "default" : isEmpty ? "outline" : "destructive"}>
-              {isEmpty ? "Empty" : isValid ? "Valid" : "Invalid"}
-            </Badge>
-            {isValid ? (
-              <>
-                <span>type: {stats.type}</span>
-                {stats.count !== null ? (
-                  <span>
-                    {stats.type === "array" ? "len" : "keys"}: {stats.count}
-                  </span>
-                ) : null}
-                <span>depth: {stats.depth}</span>
-              </>
-            ) : null}
-            <span>size: {formatBytes(stats.size)}</span>
-          </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
@@ -451,6 +429,7 @@ export default function JsonClient() {
           <ResultPanel
             title={`${targetFormat.toUpperCase()} output`}
             scroll
+            bodyClassName="sm:min-h-[264px]"
             actions={
               <>
                 <Button
@@ -467,7 +446,7 @@ export default function JsonClient() {
           >
             {!isValid ? (
               <span className="text-sm text-muted-foreground">
-                {isEmpty ? "Output appears here once the source is valid." : "Fix the source to see output."}
+                {isEmpty ? "Waiting for input" : "Fix the source to convert it."}
               </span>
             ) : output.error ? (
               <Alert variant="warning">{output.error}</Alert>
@@ -485,45 +464,34 @@ export default function JsonClient() {
           <Field
             label="Path query"
             htmlFor="json-path"
-            hint={
-              stats.type === "array"
-                ? `e.g. [0].name or ["weird key"]`
-                : stats.type === "object"
-                  ? `e.g. members[0].name or ["weird key"]`
-                  : isValid
-                    ? `(scalar: no path)`
-                    : `e.g. members[0].name or ["weird key"]`
-            }
             className="min-w-0"
           >
             <Input
               id="json-path"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="a.b[0].c"
+              placeholder={stats.type === "array" ? "[0].name" : "members[0].name"}
               spellCheck={false}
               className="font-mono"
             />
           </Field>
 
-          <ResultPanel
-            title="Resolved value"
-            copyValue={queryResult.kind === "value" ? queryResult.text : ""}
-          >
-            {queryResult.kind === "idle" ? (
-              <span className="text-sm text-muted-foreground">
-                Enter a path to resolve it against the parsed value.
-              </span>
-            ) : queryResult.kind === "missing" ? (
-              <span className="text-sm text-muted-foreground italic">No value at path.</span>
-            ) : queryResult.kind === "error" ? (
-              <Alert variant="error">{queryResult.message}</Alert>
-            ) : (
-              <pre className="whitespace-pre-wrap break-words font-mono text-sm text-foreground">
-                <Highlighted text={queryResult.text} language="json" />
-              </pre>
-            )}
-          </ResultPanel>
+          {queryResult.kind !== "idle" ? (
+            <ResultPanel
+              title="Resolved value"
+              copyValue={queryResult.kind === "value" ? queryResult.text : ""}
+            >
+              {queryResult.kind === "missing" ? (
+                <span className="text-sm text-muted-foreground italic">No value at path.</span>
+              ) : queryResult.kind === "error" ? (
+                <Alert variant="error">{queryResult.message}</Alert>
+              ) : (
+                <pre className="whitespace-pre-wrap break-words font-mono text-sm text-foreground">
+                  <Highlighted text={queryResult.text} language="json" />
+                </pre>
+              )}
+            </ResultPanel>
+          ) : null}
         </div>
       </div>
     </ToolShell>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   diffWords,
   diffLines,
@@ -20,7 +20,6 @@ import {
 
 import ToolShell from '@/components/tool/ToolShell';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +30,6 @@ import { FileDrop } from '@/components/FileDrop';
 import { useDebounced } from '@/hooks/use-stored-state';
 import { downloadFile } from '@/lib/download';
 import { readShareParams } from '@/lib/share';
-import { cn } from '@/lib/utils';
 import { countLines } from '@/lib/line-count';
 
 const EMPTY_CHANGES: ChangeObject<string>[] = [];
@@ -92,6 +90,8 @@ export default function DiffClient() {
   // Debounce the inputs so large pastes don't re-diff on every keystroke.
   const debouncedOriginal = useDebounced(original, 300);
   const debouncedChanged = useDebounced(changed, 300);
+  const originalLines = useMemo(() => countLines(original), [original]);
+  const changedLines = useMemo(() => countLines(changed), [changed]);
 
   useEffect(() => {
     const params = readShareParams();
@@ -236,57 +236,45 @@ export default function DiffClient() {
     >
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Field
-            label="Original"
-            htmlFor="diff-original"
-            action={
+          <FileDrop
+            field={{ label: "Original", htmlFor: "diff-original", action: (
               <span className="font-mono text-xs text-muted-foreground">
-                {describeSize(countChars(original), countLines(original))}
+                {describeSize(countChars(original), originalLines)}
               </span>
-            }
+            ) }}
+            onFileText={(text) => setOriginal(text)}
+            accept="text/*,.txt,.md,.diff,.patch,.json,.yaml,.yml,.csv,.xml,.css,.js,.ts,.tsx"
+            label="Import original"
           >
-            <FileDrop
-              onFileText={(text) => setOriginal(text)}
-              accept="text/*,.txt,.md,.diff,.patch,.json,.yaml,.yml,.csv,.xml,.css,.js,.ts,.tsx"
-              label="Import original"
-              className="group"
-            >
-              <textarea
-                id="diff-original"
-                value={original}
-                onChange={(e) => setOriginal(e.target.value)}
-                placeholder="Paste the original text…"
-                spellCheck={false}
-                className="min-h-[220px] w-full resize-y border border-input bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
-              />
-            </FileDrop>
-          </Field>
+            <textarea
+              id="diff-original"
+              value={original}
+              onChange={(e) => setOriginal(e.target.value)}
+              placeholder="Paste the original text…"
+              spellCheck={false}
+              className="min-h-[220px] w-full resize-y border border-input bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
+            />
+          </FileDrop>
 
-          <Field
-            label="Changed"
-            htmlFor="diff-changed"
-            action={
+          <FileDrop
+            field={{ label: "Changed", htmlFor: "diff-changed", action: (
               <span className="font-mono text-xs text-muted-foreground">
-                {describeSize(countChars(changed), countLines(changed))}
+                {describeSize(countChars(changed), changedLines)}
               </span>
-            }
+            ) }}
+            onFileText={(text) => setChanged(text)}
+            accept="text/*,.txt,.md,.diff,.patch,.json,.yaml,.yml,.csv,.xml,.css,.js,.ts,.tsx"
+            label="Import changed"
           >
-            <FileDrop
-              onFileText={(text) => setChanged(text)}
-              accept="text/*,.txt,.md,.diff,.patch,.json,.yaml,.yml,.csv,.xml,.css,.js,.ts,.tsx"
-              label="Import changed"
-              className="group"
-            >
-              <textarea
-                id="diff-changed"
-                value={changed}
-                onChange={(e) => setChanged(e.target.value)}
-                placeholder="Paste the changed text…"
-                spellCheck={false}
-                className="min-h-[220px] w-full resize-y border border-input bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
-              />
-            </FileDrop>
-          </Field>
+            <textarea
+              id="diff-changed"
+              value={changed}
+              onChange={(e) => setChanged(e.target.value)}
+              placeholder="Paste the changed text…"
+              spellCheck={false}
+              className="min-h-[220px] w-full resize-y border border-input bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
+            />
+          </FileDrop>
         </div>
 
         <div className="flex flex-col gap-4 well p-3 sm:flex-row sm:items-start">
@@ -502,21 +490,19 @@ function LineUnified({ changes }: { changes: ChangeObject<string>[] }) {
       {(row) => (
         <div className="pb-1 pr-1">
           <div
-            className={cn(
-              'grid grid-cols-[1.5rem_1fr] gap-3 border px-2 py-1 rounded-lg',
-              row.colorClass
-            )}
+            className={`grid grid-cols-[1.5rem_1fr] gap-3 border px-2 py-1 rounded-lg ${row.colorClass}`}
           >
             <span className="select-none text-center font-semibold" aria-hidden="true">
               {row.marker}
             </span>
             <span
-              className={cn(
-                'whitespace-pre-wrap break-words',
-                row.line === '' ? 'text-muted-foreground' : ''
-              )}
+              className={
+                row.line === ''
+                  ? 'whitespace-pre-wrap break-words text-muted-foreground'
+                  : 'whitespace-pre-wrap break-words'
+              }
             >
-              <span className="sr-only">{row.label}</span>
+              {row.label ? <span className="sr-only">{row.label}</span> : null}
               {row.line}
             </span>
           </div>
@@ -532,17 +518,15 @@ function WordUnified({ changes }: { changes: ChangeObject<string>[] }) {
       {changes.map((c, i) => {
         // Semantic color stays in the border/tint; text uses foreground so
         // light themes keep WCAG AA contrast.
-        const colorClass = c.added
-          ? 'border border-rp-foam bg-rp-foam/20 text-foreground rounded-lg'
-          : c.removed
-            ? 'border border-rp-love bg-rp-love/20 text-foreground rounded-lg'
-            : '';
+        if (!c.added && !c.removed) {
+          return <Fragment key={i}>{c.value}</Fragment>;
+        }
+        const className = c.added
+          ? 'px-0.5 border border-rp-foam bg-rp-foam/20 text-foreground rounded-lg'
+          : 'px-0.5 border border-rp-love bg-rp-love/20 text-foreground rounded-lg';
         return (
-          <span
-            key={i}
-            className={cn('px-0.5', colorClass)}
-          >
-            <span className="sr-only">{c.added ? 'added: ' : c.removed ? 'removed: ' : ''}</span>
+          <span key={i} className={className}>
+            <span className="sr-only">{c.added ? 'added: ' : 'removed: '}</span>
             {c.value}
           </span>
         );
@@ -631,25 +615,23 @@ function SideBySide({
           return (
             <div className="flex items-stretch">
               <div
-                className={cn(
-                  'min-h-[1.5rem] w-1/2 whitespace-pre-wrap break-words border-b px-2 py-1 font-mono text-sm',
+                className={
                   hasLeft
-                    ? 'border-rp-love border-r bg-rp-love/10 text-foreground'
-                    : 'border-r border-border text-muted-foreground'
-                )}
+                    ? 'min-h-[1.5rem] w-1/2 whitespace-pre-wrap break-words border-b px-2 py-1 font-mono text-sm border-rp-love border-r bg-rp-love/10 text-foreground'
+                    : 'min-h-[1.5rem] w-1/2 whitespace-pre-wrap break-words border-b px-2 py-1 font-mono text-sm border-r border-border text-muted-foreground'
+                }
               >
-                <span className="sr-only">{hasLeft ? 'removed: ' : ''}</span>
+                {hasLeft ? <span className="sr-only">removed: </span> : null}
                 {hasLeft ? row.left : level === 'word' ? '\u00A0' : ''}
               </div>
               <div
-                className={cn(
-                  'min-h-[1.5rem] w-1/2 whitespace-pre-wrap break-words border-b px-2 py-1 font-mono text-sm',
+                className={
                   hasRight
-                    ? 'border-rp-foam bg-rp-foam/10 text-foreground'
-                    : 'border-border text-muted-foreground'
-                )}
+                    ? 'min-h-[1.5rem] w-1/2 whitespace-pre-wrap break-words border-b px-2 py-1 font-mono text-sm border-rp-foam bg-rp-foam/10 text-foreground'
+                    : 'min-h-[1.5rem] w-1/2 whitespace-pre-wrap break-words border-b px-2 py-1 font-mono text-sm border-border text-muted-foreground'
+                }
               >
-                <span className="sr-only">{hasRight ? 'added: ' : ''}</span>
+                {hasRight ? <span className="sr-only">added: </span> : null}
                 {hasRight ? row.right : level === 'word' ? '\u00A0' : ''}
               </div>
             </div>

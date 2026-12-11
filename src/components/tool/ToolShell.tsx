@@ -50,15 +50,15 @@ export default function ToolShell({
   return (
     <section className={cn("panel", className)}>
       {hasBar ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-2.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-t-xl border-b border-border bg-secondary/30 px-3 py-2.5 sm:px-5">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             {!hideTrustBadge ? <TrustBadge /> : null}
             {label != null ? (
-              <span className="truncate text-sm font-semibold text-foreground">{label}</span>
+              <span className="text-sm font-semibold text-foreground">{label}</span>
             ) : null}
           </div>
           {hasActions ? (
-            <div className="flex flex-wrap items-center gap-2 pb-0.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 pb-0.5 sm:gap-2 [&>select]:max-w-full max-sm:[&>button]:gap-1 max-sm:[&>button]:px-2 max-sm:[&>select]:min-h-9">
               <RestoreDraftKey />
               {toolbar}
               {shortcuts != null && shortcuts.length > 0 ? (
@@ -69,7 +69,7 @@ export default function ToolShell({
           ) : null}
         </div>
       ) : null}
-      <div className={cn("p-4 sm:p-5", contentClassName)}>{children}</div>
+      <div className={cn("p-3 sm:p-5", contentClassName)}>{children}</div>
       <HandoffFocus />
     </section>
   );

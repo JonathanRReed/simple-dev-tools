@@ -1,8 +1,9 @@
 "use client";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { readShareParams } from "@/lib/share";
 import { regexLiteral as toRegexLiteral } from "@/lib/regex-literal";
-import { useRegexEvaluation } from "@/hooks/use-regex-evaluation";
+import { useRegexEvaluation, type MatchInfo } from "@/hooks/use-regex-evaluation";
 import { RotateCcw } from "lucide-react";
 
 import ToolShell from "@/components/tool/ToolShell";
@@ -106,6 +107,173 @@ interface Segment {
   matched: boolean;
 }
 
+function formatMatchesText(matches: MatchInfo[]): string {
+  return matches
+    .map((m) => {
+      const parts: string[] = [`[${m.index}] ${m.match}`];
+      m.groups.forEach((g, j) => parts.push(`  $${j + 1}: ${g ?? "<empty>"}`));
+      Object.entries(m.named).forEach(([k, v]) => parts.push(`  $<${k}>: ${v ?? "<empty>"}`));
+      return parts.join("\n");
+    })
+    .join("\n");
+}
+
+function VirtualMatchesTable({ matches }: { matches: MatchInfo[] }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: matches.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 33,
+    overscan: 16,
+  });
+  const virtualRows = virtualizer.getVirtualItems();
+  const totalSize = virtualizer.getTotalSize();
+  const paddingTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
+  const paddingBottom =
+    virtualRows.length > 0 ? totalSize - virtualRows[virtualRows.length - 1].end : 0;
+
+  return (
+    <div ref={scrollRef} className="max-h-[420px] overflow-auto">
+      <table className="w-full table-fixed font-mono text-sm text-foreground">
+        <thead className="sticky top-0 z-10 bg-background">
+          <tr className="border-b border-border">
+            <th className="w-20 px-2 py-1 text-left">
+              <Label>Index</Label>
+            </th>
+            <th className="px-2 py-1 text-left">
+              <Label>Match</Label>
+            </th>
+            <th className="px-2 py-1 text-left">
+              <Label>Groups</Label>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {paddingTop > 0 ? (
+            <tr aria-hidden="true">
+              <td aria-hidden="true" colSpan={3} style={{ height: paddingTop }}>&nbsp;</td>
+            </tr>
+          ) : null}
+          {virtualRows.map((virtualRow) => {
+            const m = matches[virtualRow.index];
+            const namedEntries = Object.entries(m.named);
+            const hasGroups = m.groups.length > 0 || namedEntries.length > 0;
+            return (
+              <tr
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                ref={virtualizer.measureElement}
+                className="border-b border-border/50 align-top"
+              >
+                <td className="px-2 py-1">{m.index}</td>
+                <td className="px-2 py-1 whitespace-pre-wrap break-words">
+                  {m.length > 0 ? (
+                    m.match
+                  ) : (
+                    <span className="text-muted-foreground">&lt;empty&gt;</span>
+                  )}
+                </td>
+                <td className="px-2 py-1">
+                  {hasGroups ? (
+                    <ul className="space-y-0.5">
+                      {m.groups.map((g, j) => (
+                        <li key={`n-${j}`} className="break-words">
+                          <span className="text-muted-foreground">${j + 1}:</span>{" "}
+                          {g ?? <span className="text-muted-foreground">&lt;empty&gt;</span>}
+                        </li>
+                      ))}
+                      {namedEntries.map(([name, val]) => (
+                        <li key={`name-${name}`} className="break-words">
+                          <span className="text-rp-iris">$&lt;{name}&gt;:</span>{" "}
+                          {val ?? <span className="text-muted-foreground">&lt;empty&gt;</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="text-muted-foreground">(none)</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+          {paddingBottom > 0 ? (
+            <tr aria-hidden="true">
+              <td aria-hidden="true" colSpan={3} style={{ height: paddingBottom }}>&nbsp;</td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function VirtualSplitTable({ parts }: { parts: (string | undefined)[] }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: parts.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 33,
+    overscan: 16,
+  });
+  const virtualRows = virtualizer.getVirtualItems();
+  const totalSize = virtualizer.getTotalSize();
+  const paddingTop = virtualRows.length > 0 ? virtualRows[0].start : 0;
+  const paddingBottom =
+    virtualRows.length > 0 ? totalSize - virtualRows[virtualRows.length - 1].end : 0;
+
+  return (
+    <div ref={scrollRef} className="max-h-[420px] overflow-auto">
+      <table className="w-full table-fixed font-mono text-sm text-foreground">
+        <thead className="sticky top-0 z-10 bg-background">
+          <tr className="border-b border-border">
+            <th className="w-20 px-2 py-1 text-left">
+              <Label>#</Label>
+            </th>
+            <th className="px-2 py-1 text-left">
+              <Label>Part</Label>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {paddingTop > 0 ? (
+            <tr aria-hidden="true">
+              <td aria-hidden="true" colSpan={2} style={{ height: paddingTop }}>&nbsp;</td>
+            </tr>
+          ) : null}
+          {virtualRows.map((virtualRow) => {
+            const i = virtualRow.index;
+            const part = parts[i];
+            return (
+              <tr
+                key={virtualRow.key}
+                data-index={i}
+                ref={virtualizer.measureElement}
+                className="border-b border-border/50 align-top"
+              >
+                <td className="px-2 py-1 text-muted-foreground">{i}</td>
+                <td className="px-2 py-1 whitespace-pre-wrap break-words">
+                  {part === undefined ? (
+                    <span className="text-muted-foreground">&lt;undefined&gt;</span>
+                  ) : part === "" ? (
+                    <span className="text-muted-foreground">&lt;empty&gt;</span>
+                  ) : (
+                    part
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+          {paddingBottom > 0 ? (
+            <tr aria-hidden="true">
+              <td aria-hidden="true" colSpan={2} style={{ height: paddingBottom }}>&nbsp;</td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function RegexLabInner() {
   const [pattern, setPattern] = useState<string>(DEFAULT_PATTERN);
   const [text, setText] = useState<string>(DEFAULT_TEXT);
@@ -169,11 +337,6 @@ function RegexLabInner() {
     return segs;
   }, [re, matches, text]);
 
-  const splitJson = useMemo(
-    () => (split.parts ? JSON.stringify(split.parts, null, 2) : ""),
-    [split.parts]
-  );
-
   const captureGroups = evaluation.captureGroups;
 
   // How many replacements String.replace would perform: every match when the
@@ -182,17 +345,6 @@ function RegexLabInner() {
     if (!re || (matches.length === 0 && !matchesResult.truncated)) return 0;
     return re.global ? matches.length + (matchesResult.truncated ? 1 : 0) : 1;
   }, [re, matches.length, matchesResult.truncated]);
-
-  const matchesText = useMemo(() => {
-    return matches
-      .map((m) => {
-        const parts: string[] = [`[${m.index}] ${m.match}`];
-        m.groups.forEach((g, j) => parts.push(`  $${j + 1}: ${g ?? "<empty>"}`));
-        Object.entries(m.named).forEach(([k, v]) => parts.push(`  $<${k}>: ${v ?? "<empty>"}`));
-        return parts.join("\n");
-      })
-      .join("\n");
-  }, [matches]);
 
   const applySample = (s: (typeof SAMPLES)[number]) => {
     setPattern(s.pattern);
@@ -224,7 +376,7 @@ function RegexLabInner() {
           // Reset so the same sample can be re-selected.
           setSampleValue("");
         }}
-        className="h-8 border border-input bg-background px-2 font-mono text-xs text-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
+        className="h-8 w-32 border border-input bg-background px-2 text-sm sm:w-auto text-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
       >
         <option value="" disabled>
           Load sample…
@@ -254,7 +406,7 @@ function RegexLabInner() {
               {FLAG_LIST.map(({ key, label }) => (
                 <label
                   key={key}
-                  className="flex cursor-pointer items-center gap-1 border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground has-[:checked]:border-primary has-[:checked]:text-foreground rounded-sm"
+                  className="flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-md border border-border px-1.5 font-mono text-sm text-muted-foreground has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:text-foreground sm:min-h-8"
                 >
                   <input
                     type="checkbox"
@@ -281,27 +433,11 @@ function RegexLabInner() {
         </Field>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="ui-label">Effective</span>
-          <code className="well px-2 py-0.5 font-mono text-sm text-foreground">
+          <span className="sr-only">Effective pattern</span>
+          <code className="well min-w-0 break-all px-2 py-0.5 font-mono text-sm text-foreground">
             {regexLiteral}
           </code>
-          {flagsStr ? (
-            <span className="flex flex-wrap items-center gap-1">
-              {flagsStr.split("").map((f) => (
-                <Badge key={f} variant="outline">
-                  {f}
-                </Badge>
-              ))}
-            </span>
-          ) : null}
           <Badge variant={matches.length ? "default" : "outline"}>{matchCountLabel}</Badge>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="flex items-center gap-1.5">
-            <span className="ui-label">Matches</span>
-            <span className="font-mono text-sm text-foreground">{resultUnavailable ? "—" : `${displayedMatchCount}${matchesResult.truncated ? "+" : ""}`}</span>
-          </span>
           <span className="flex items-center gap-1.5">
             <span className="ui-label">Groups</span>
             <span className="font-mono text-sm text-foreground">{resultUnavailable ? "—" : captureGroups}</span>
@@ -324,12 +460,13 @@ function RegexLabInner() {
             id="regex-test"
             className="min-h-[160px]"
             value={text}
+            plain={matches.length > 1000}
             onChange={(e) => setText(e.target.value)}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
           >
-            {error || evaluation.pending
+            {error || evaluation.pending || matches.length > 1000
               ? text
               : segments.map((seg, i) =>
                   seg.matched ? (
@@ -394,8 +531,7 @@ function RegexLabInner() {
         <TabsContent value="matches">
           <ResultPanel
             title={matchCountLabel}
-            copyValue={matchesText}
-            scroll
+            copyValue={matches.length > 0 ? () => formatMatchesText(matches) : ""}
           >
             {error ? (
               <Alert variant="error" announce={false}>{error}</Alert>
@@ -405,63 +541,12 @@ function RegexLabInner() {
               <p className="font-mono text-sm text-muted-foreground">{matchesResult.truncated ? "Matches found, but their capture data exceeds the display limit. Use smaller input or fewer captures." : "No matches."}</p>
             ) : (
               <div className="flex flex-col gap-2">
-              {matchesResult.truncated ? (
-                <Alert variant="warning">
-                  Showing {matches.length.toLocaleString()} matches; additional matches were omitted to keep the result within display limits.
-                </Alert>
-              ) : null}
-              <table className="w-full table-fixed font-mono text-sm text-foreground">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="w-20 px-2 py-1 text-left">
-                      <Label>Index</Label>
-                    </th>
-                    <th className="px-2 py-1 text-left">
-                      <Label>Match</Label>
-                    </th>
-                    <th className="px-2 py-1 text-left">
-                      <Label>Groups</Label>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matches.map((m, i) => {
-                    const hasGroups = m.groups.length > 0 || Object.keys(m.named).length > 0;
-                    return (
-                      <tr key={i} className="border-b border-border/50 align-top">
-                        <td className="px-2 py-1">{m.index}</td>
-                        <td className="px-2 py-1 whitespace-pre-wrap break-words">
-                          {m.length > 0 ? (
-                            m.match
-                          ) : (
-                            <span className="text-muted-foreground">&lt;empty&gt;</span>
-                          )}
-                        </td>
-                        <td className="px-2 py-1">
-                          {hasGroups ? (
-                            <ul className="space-y-0.5">
-                              {m.groups.map((g, j) => (
-                                <li key={`n-${j}`} className="break-words">
-                                  <span className="text-muted-foreground">${j + 1}:</span>{" "}
-                                  {g ?? <span className="text-muted-foreground">&lt;empty&gt;</span>}
-                                </li>
-                              ))}
-                              {Object.entries(m.named).map(([name, val]) => (
-                                <li key={`name-${name}`} className="break-words">
-                                  <span className="text-rp-iris">$&lt;{name}&gt;:</span>{" "}
-                                  {val ?? <span className="text-muted-foreground">&lt;empty&gt;</span>}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <span className="text-muted-foreground">(none)</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                {matchesResult.truncated ? (
+                  <Alert variant="warning">
+                    Showing {matches.length.toLocaleString()} matches; additional matches were omitted to keep the result within display limits.
+                  </Alert>
+                ) : null}
+                <VirtualMatchesTable matches={matches} />
               </div>
             )}
           </ResultPanel>
@@ -499,8 +584,7 @@ function RegexLabInner() {
             actions={
               <span className="ui-label hidden sm:inline">{regexLiteral}</span>
             }
-            copyValue={splitJson}
-            scroll
+            copyValue={split.parts ? () => JSON.stringify(split.parts, null, 2) : ""}
           >
             {split.error ? (
               <Alert variant="error" announce={split.error !== error}>{split.error}</Alert>
@@ -513,34 +597,7 @@ function RegexLabInner() {
                     Split output is limited to 5,000 parts from the first 50,000 input characters. Additional input or parts were omitted.
                   </Alert>
                 ) : null}
-                <table className="w-full table-fixed font-mono text-sm text-foreground">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="px-2 py-1 text-left">
-                        <Label>#</Label>
-                      </th>
-                      <th className="px-2 py-1 text-left">
-                        <Label>Part</Label>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {split.parts.map((part, i) => (
-                      <tr key={i} className="border-b border-border/50 align-top">
-                        <td className="px-2 py-1 text-muted-foreground">{i}</td>
-                        <td className="px-2 py-1 whitespace-pre-wrap break-words">
-                          {part === undefined ? (
-                            <span className="text-muted-foreground">&lt;undefined&gt;</span>
-                          ) : part === "" ? (
-                            <span className="text-muted-foreground">&lt;empty&gt;</span>
-                          ) : (
-                            part
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <VirtualSplitTable parts={split.parts} />
               </div>
             )}
           </ResultPanel>

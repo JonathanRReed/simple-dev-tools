@@ -9,12 +9,12 @@ import { FileDrop } from "@/components/FileDrop";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { Label } from "@/components/ui/label";
 import { ResultPanel } from "@/components/ui/result-panel";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { readShareParams } from "@/lib/share";
 import { downloadFile } from "@/lib/download";
+import { useModKey } from "@/hooks/use-mod-key";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
@@ -281,6 +281,7 @@ export default function SQLiteClient() {
     return { sql };
   };
 
+  const mod = useModKey();
   const toolbar = (
     <>
       <Button variant="secondary" size="sm" onClick={loadSample} disabled={!dbReady || loading}>
@@ -308,12 +309,12 @@ export default function SQLiteClient() {
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.55fr)_minmax(0,0.45fr)] items-start">
         <div className="flex min-w-0 flex-col gap-3">
-          <Label htmlFor="sqlite-editor">SQL query</Label>
           <FileDrop
+            field={{ label: "SQL query", htmlFor: "sqlite-editor" }}
             onFileText={handleFileText}
             accept=".sql,.txt,text/plain"
             label="Import SQL"
-            className="well focus-within:ring-2 focus-within:ring-ring"
+            className="well border-input focus-within:ring-2 focus-within:ring-ring"
           >
             <CodeEditor
               value={sql}
@@ -331,16 +332,16 @@ export default function SQLiteClient() {
               {loading ? "Running…" : "Run query"}
             </Button>
             {loading && <Button variant="outline" onClick={cancelQuery}>Cancel and discard database</Button>}
-            <span className="font-mono text-xs text-muted-foreground">
-              {dbReady ? "Press ⌘ or Ctrl + Enter to run" : "Loading SQLite WASM…"}
-            </span>
+            {dbReady ? (
+              <kbd className="hidden text-xs [@media(hover:hover)]:inline-block">{mod} Enter</kbd>
+            ) : (
+              <span className="text-xs text-muted-foreground">Loading SQLite WASM…</span>
+            )}
           </div>
           {error ? <Alert variant="error">{error}</Alert> : null}
           {warning ? <Alert variant="warning">{warning}</Alert> : null}
           <p className="text-xs text-muted-foreground">
-            Everything runs locally using a SQLite WASM file served from this site. Queries run in
-            a worker with a 5 second timeout. Cancelling, timing out, or hitting Reset wipes the
-            temporary database, while your SQL stays in the editor unless you hit Reset.
+            Cancel or a 5 second timeout clears the database. Reset also clears your SQL.
           </p>
         </div>
 

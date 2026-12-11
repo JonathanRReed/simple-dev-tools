@@ -124,7 +124,7 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
   return (
     <CommandDialog open={open} onOpenChange={setOpen} filter={filter}>
       <CommandInput
-        placeholder="Search tools, or paste something to open it"
+        placeholder="Search tools or paste content"
         aria-label="Search tools, pages, and themes"
         value={query}
         onValueChange={(next) => {
@@ -166,15 +166,15 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
                       <span className="readout truncate text-xs text-muted-foreground">{match.detail}</span>
                     ) : null}
                   </span>
-                  <span className="readout truncate text-xs text-muted-foreground" aria-hidden="true">
+                  <span className="readout hidden truncate text-xs text-muted-foreground sm:block" aria-hidden="true">
                     {preview}
                   </span>
+                  <span className="text-xs text-muted-foreground sm:sr-only">Open in {tool.title}</span>
                 </span>
-                <span className="ml-auto hidden shrink-0 items-center gap-1 text-xs text-muted-foreground sm:flex">
+                <span aria-hidden="true" className="ml-auto hidden shrink-0 items-center gap-1 text-xs text-muted-foreground sm:flex">
                   {tool.title}
                   <ArrowRight className="!size-3.5" aria-hidden="true" />
                 </span>
-                <span className="sr-only">Open in {tool.title}</span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -266,7 +266,7 @@ export default function CommandPalette({ open, setOpen }: CommandPaletteProps) {
           </CommandItem>
         </CommandGroup>
       </CommandList>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+      <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:flex [@media(hover:none)]:hidden">
         <span className="flex items-center gap-1.5">
           <kbd>↑</kbd>
           <kbd>↓</kbd> Move

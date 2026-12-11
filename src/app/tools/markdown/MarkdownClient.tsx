@@ -7,15 +7,14 @@ import { Download, RotateCcw, ScrollText, Sparkles } from "lucide-react";
 
 import ToolShell from "@/components/tool/ToolShell";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { CopyButton } from "@/components/ui/copy-button";
 import { ResultPanel } from "@/components/ui/result-panel";
 import { FileDrop } from "@/components/FileDrop";
 import { downloadFile } from "@/lib/download";
 import { readShareParams } from "@/lib/share";
 import { markdownRenderDelay } from "@/lib/markdown-delay";
+import { countWords, utf8ByteLength } from "@/lib/text-metrics";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useStoredState, useDebounced } from "@/hooks/use-stored-state";
 
@@ -58,11 +57,12 @@ function greet(name: string) {
 const PREVIEW_CSS = `.md-preview {
   color: hsl(var(--foreground));
   line-height: 1.65;
+  overflow-wrap: anywhere;
 }
-.md-preview > *:first-child {
+.md-preview > div > :first-child {
   margin-top: 0;
 }
-.md-preview > *:last-child {
+.md-preview > div > :last-child {
   margin-bottom: 0;
 }
 .md-preview h1,
@@ -72,6 +72,7 @@ const PREVIEW_CSS = `.md-preview {
 .md-preview h5,
 .md-preview h6 {
   font-weight: 700;
+  line-height: 1.25;
   margin: 1.25em 0 0.5em;
   color: hsl(var(--foreground));
 }
@@ -94,19 +95,22 @@ const PREVIEW_CSS = `.md-preview {
   margin: 0.75em 0;
   padding-left: 1.5em;
 }
+.md-preview ul { list-style-type: disc; }
+.md-preview ol { list-style-type: decimal; }
 .md-preview li {
   margin: 0.25em 0;
 }
 .md-preview blockquote {
   margin: 0.75em 0;
   padding-left: 1em;
-  border-left: 2px solid hsl(var(--border));
+  border-left: 3px solid hsl(var(--primary));
   color: hsl(var(--muted-foreground));
 }
 .md-preview pre {
   margin: 0.75em 0;
   padding: 0.75em;
-  border: 2px solid hsl(var(--border));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   background: var(--rp-surface);
   overflow: auto;
 }
@@ -121,18 +125,20 @@ const PREVIEW_CSS = `.md-preview {
 }
 .md-preview :not(pre) > code {
   background: var(--rp-surface);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--line-strong);
   padding: 0.15em 0.35em;
+  border-radius: var(--radius-xs);
 }
 .md-preview table {
   width: 100%;
   border-collapse: collapse;
   margin: 0.75em 0;
-  border: 2px solid hsl(var(--border));
+  border: 2px solid var(--line-strong);
 }
 .md-preview th,
 .md-preview td {
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--line-strong);
+  text-align: left;
   padding: 0.5em 0.75em;
 }
 .md-preview th {
@@ -141,25 +147,50 @@ const PREVIEW_CSS = `.md-preview {
 }
 .md-preview hr {
   border: 0;
-  border-top: 2px solid hsl(var(--border));
+  border-top: 2px solid var(--line-strong);
   margin: 1.5em 0;
 }
 .md-preview img {
   max-width: 100%;
 }`;
 
-function byteSize(text: string): number {
-  if (typeof TextEncoder !== "undefined") {
-    return new TextEncoder().encode(text).length;
-  }
-  return text.length;
+let cachedPurifier: ReturnType<typeof DOMPurify> | null = null;
+
+function getMarkdownPurifier() {
+  if (cachedPurifier) return cachedPurifier;
+  const purifier = DOMPurify(window);
+  purifier.addHook("uponSanitizeElement", (node, data) => {
+    if (data.tagName !== "input") return;
+    const input = node as HTMLInputElement;
+    if (input.getAttribute("type")?.toLowerCase() !== "checkbox") input.remove();
+    else input.setAttribute("disabled", "");
+  });
+  cachedPurifier = purifier;
+  return purifier;
 }
 
-function wordCount(text: string): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
-}
+const SANITIZE_CONFIG = {
+  USE_PROFILES: { html: true },
+  FORBID_TAGS: [
+    "script",
+    "style",
+    "img",
+    "video",
+    "audio",
+    "source",
+    "track",
+    "iframe",
+    "object",
+    "embed",
+    "link",
+    "form",
+    "button",
+    "select",
+    "textarea",
+  ],
+  FORBID_ATTR: ["style", "src", "srcset", "background", "action", "formaction", "poster", "ping"],
+  ALLOW_DATA_ATTR: false,
+};
 
 async function copyToClipboard(text: string): Promise<boolean> {
   try {
@@ -252,19 +283,7 @@ export default function MarkdownClient() {
       // FORBID_ATTR "style" keeps share-link payloads from injecting
       // position:fixed overlays or fake UI via inline style attributes.
       // Remote media can leak pasted URLs to outside hosts even without scripts.
-      const purifier = DOMPurify(window);
-      purifier.addHook("uponSanitizeElement", (node, data) => {
-        if (data.tagName !== "input") return;
-        const input = node as HTMLInputElement;
-        if (input.getAttribute("type")?.toLowerCase() !== "checkbox") input.remove();
-        else input.setAttribute("disabled", "");
-      });
-      const sanitized = purifier.sanitize(raw, {
-        USE_PROFILES: { html: true },
-        FORBID_TAGS: ["script", "style", "img", "video", "audio", "source", "track", "iframe", "object", "embed", "link", "form", "button", "select", "textarea"],
-        FORBID_ATTR: ["style", "src", "srcset", "background", "action", "formaction", "poster", "ping"],
-        ALLOW_DATA_ATTR: false,
-      });
+      const sanitized = getMarkdownPurifier().sanitize(raw, SANITIZE_CONFIG);
       setRendered({ sanitizedHtml: sanitized, parseError: "" });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -287,22 +306,34 @@ export default function MarkdownClient() {
 
   const stats = useMemo(() => {
     return {
-      words: wordCount(source),
+      words: countWords(source),
       chars: source.length,
-      bytes: byteSize(source),
+      bytes: utf8ByteLength(source),
     };
   }, [source]);
+
+  const scrollRafRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+    },
+    []
+  );
 
   const handleSourceScroll: UIEventHandler<HTMLTextAreaElement> = useCallback(
     (event) => {
       if (!syncScroll) return;
       const textarea = event.currentTarget;
-      const previewBody = previewRef.current?.parentElement;
-      if (!previewBody) return;
-      const taMax = textarea.scrollHeight - textarea.clientHeight;
-      const pMax = previewBody.scrollHeight - previewBody.clientHeight;
-      if (taMax <= 0 || pMax <= 0) return;
-      previewBody.scrollTop = Math.round((textarea.scrollTop / taMax) * pMax);
+      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = requestAnimationFrame(() => {
+        scrollRafRef.current = null;
+        const previewBody = previewRef.current?.parentElement;
+        if (!previewBody) return;
+        const taMax = textarea.scrollHeight - textarea.clientHeight;
+        const pMax = previewBody.scrollHeight - previewBody.clientHeight;
+        if (taMax <= 0 || pMax <= 0) return;
+        previewBody.scrollTop = Math.round((textarea.scrollTop / taMax) * pMax);
+      });
     },
     [syncScroll]
   );
@@ -331,11 +362,6 @@ export default function MarkdownClient() {
         <RotateCcw aria-hidden="true" />
         Reset
       </Button>
-      <CopyButton value={() => sanitizedHtml} label="Copy HTML" disabled={!sanitizedHtml} />
-      <Button variant="outline" size="sm" onClick={handleDownload} disabled={!sanitizedHtml}>
-        <Download aria-hidden="true" />
-        Download .html
-      </Button>
     </>
   );
 
@@ -352,58 +378,61 @@ export default function MarkdownClient() {
       <style>{PREVIEW_CSS}</style>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
         <div className="flex min-w-0 flex-col gap-3">
-          <Field
-            label="Markdown source"
-            htmlFor="md-source"
-            hint="Paste Markdown or drop a .md / .markdown / .txt file."
-            action={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSyncScroll((s) => !s)}
-                aria-pressed={syncScroll}
-              >
-                <ScrollText aria-hidden="true" />
-                Sync {syncScroll ? "on" : "off"}
-              </Button>
-            }
-            className="min-w-0"
+          <FileDrop
+            field={{
+              label: "Markdown source",
+              htmlFor: "md-source",
+              action: (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSyncScroll((s) => !s)}
+                  aria-pressed={syncScroll}
+                >
+                  <ScrollText aria-hidden="true" />
+                  Sync {syncScroll ? "on" : "off"}
+                </Button>
+              ),
+            }}
+            onFileText={handleFileText}
+            accept=".md,.markdown,.txt,text/plain,text/markdown"
+            label="Import Markdown"
           >
-            <FileDrop
-              onFileText={handleFileText}
-              accept=".md,.markdown,.txt,text/plain,text/markdown"
-              label="Import Markdown"
-              className="group"
-            >
-              <textarea
-                ref={sourceRef}
-                id="md-source"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-                onScroll={handleSourceScroll}
-                spellCheck={false}
-                placeholder="Paste or type Markdown here…"
-                className="min-h-[320px] w-full resize-y border border-input bg-background px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
-              />
-            </FileDrop>
-          </Field>
+            <textarea
+              ref={sourceRef}
+              id="md-source"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+              onScroll={handleSourceScroll}
+              spellCheck={false}
+              placeholder="Paste or type Markdown here…"
+              className="min-h-48 w-full resize-y border border-input bg-background px-3 py-2 font-mono text-base sm:min-h-[320px] sm:text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none rounded-lg"
+            />
+          </FileDrop>
 
           {parseError ? <Alert variant="error">{parseError}</Alert> : null}
 
-          <div className="flex flex-wrap items-center gap-2 well px-3 py-2 font-mono text-xs text-muted-foreground">
-            <Badge variant={!isEmpty ? "default" : "outline"}>
-              {!isEmpty ? "Ready" : "Empty"}
-            </Badge>
-            <span>words: {stats.words}</span>
-            <span>chars: {stats.chars}</span>
-            <span>bytes: {stats.bytes}</span>
+          <div className="readout flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span>{stats.words} {stats.words === 1 ? "word" : "words"}</span>
+            <span>{stats.chars} {stats.chars === 1 ? "character" : "characters"}</span>
+            <span>{stats.bytes} B</span>
           </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
           <ResultPanel
             title="Preview"
+            actions={
+              <>
+                <CopyButton value={() => sanitizedHtml} label="Copy HTML" disabled={!sanitizedHtml} />
+                <Button variant="outline" size="sm" onClick={handleDownload} disabled={!sanitizedHtml}>
+                  <Download aria-hidden="true" />
+                  Download .html
+                </Button>
+              </>
+            }
+            bodyClassName="sm:min-h-[310px]"
             scroll
           >
             <div
@@ -417,13 +446,11 @@ export default function MarkdownClient() {
                   Start typing or paste Markdown to see the preview.
                 </p>
               ) : (
-                <>
-                <p className="mb-3 text-xs text-muted-foreground">External images and embedded media stay blocked so the preview stays local.</p>
                 <div dangerouslySetInnerHTML={{ __html: sanitizedHtml }} />
-                </>
               )}
             </div>
           </ResultPanel>
+          <p className="text-xs text-muted-foreground">The preview blocks external images and embedded media.</p>
         </div>
       </div>
     </ToolShell>

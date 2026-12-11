@@ -10,10 +10,10 @@ type ToolPageProps = {
 
 export default function ToolPage({ children, className, contentClassName }: ToolPageProps) {
   return (
-    <div className={cn('w-full py-2 sm:py-4', className)}>
+    <div className={cn('w-full sm:py-2', className)}>
       <div
         className={cn(
-          'w-full max-w-none',
+          'w-full max-w-none max-sm:space-y-4',
           contentClassName
         )}
       >

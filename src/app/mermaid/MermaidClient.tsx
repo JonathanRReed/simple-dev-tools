@@ -9,7 +9,6 @@ import { FileDrop } from "@/components/FileDrop";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Alert } from "@/components/ui/alert";
-import { Label } from "@/components/ui/label";
 import { ResultPanel } from "@/components/ui/result-panel";
 import { cn } from "@/lib/utils";
 import { readShareParams } from "@/lib/share";
@@ -337,12 +336,12 @@ export default function MermaidClient() {
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.55fr)_minmax(0,0.45fr)]">
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="mermaid-editor">Mermaid source</Label>
           <FileDrop
+            field={{ label: "Mermaid source", htmlFor: "mermaid-editor" }}
             onFileText={handleFileText}
             accept=".mmd,.mermaid,.txt,text/plain"
             label="Import diagram"
-            className="min-h-[260px] well font-mono text-sm text-foreground focus-within:ring-2 focus-within:ring-ring"
+            className="well border-input font-mono text-sm text-foreground focus-within:ring-2 focus-within:ring-ring"
           >
             <CodeEditor
               value={code}
@@ -359,10 +358,8 @@ export default function MermaidClient() {
         <ResultPanel
           title="Preview"
           className="min-w-0"
-          bodyClassName="min-h-[260px]"
-        >
-          {hasDiagram ? (
-            <div className="mb-2 flex items-center justify-end gap-1">
+          actions={hasDiagram ? (
+            <div className="flex items-center gap-1">
               <Button
                 variant="outline"
                 size="icon"
@@ -394,6 +391,7 @@ export default function MermaidClient() {
               </Button>
             </div>
           ) : null}
+        >
           {/* White canvas (only when a diagram is present) keeps Mermaid's
               default light theme legible on dark app themes and matches the
               white-background PNG export. The zoom transform scales an inner
@@ -408,7 +406,7 @@ export default function MermaidClient() {
               ref={diagramRef}
               role="img"
               aria-label="Rendered Mermaid diagram"
-              className="flex w-full flex-1 items-center justify-center [&_svg]:max-w-full"
+              className="flex w-full min-w-0 flex-1 items-center justify-center [&_svg]:max-w-full"
               style={
                 hasDiagram
                   ? { transform: `scale(${zoom})`, transformOrigin: "top left" }

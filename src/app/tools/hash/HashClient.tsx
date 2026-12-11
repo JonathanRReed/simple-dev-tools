@@ -14,9 +14,10 @@ import { Alert } from "@/components/ui/alert";
 import { FileDrop } from "@/components/FileDrop";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useDebounced } from "@/hooks/use-stored-state";
-import { toHex } from "@/lib/base64";
+import { te, toHex } from "@/lib/base64";
 import { expectedDigest } from "@/lib/expected-digest";
 import { readHandoff } from "@/lib/handoff";
+import { utf8ByteLength } from "@/lib/text-metrics";
 
 type Mode = "text" | "file";
 type Algorithm = "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
@@ -40,13 +41,6 @@ function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function byteSize(text: string): number {
-  if (typeof TextEncoder !== "undefined") {
-    return new TextEncoder().encode(text).length;
-  }
-  return text.length;
 }
 
 function bufToHex(buffer: ArrayBuffer): string {
@@ -145,7 +139,7 @@ export default function HashClient() {
 
   useEffect(() => {
     if (mode !== "text") return;
-    const data = debouncedText === "" ? null : new TextEncoder().encode(debouncedText).buffer;
+    const data = debouncedText === "" ? null : te.encode(debouncedText).buffer;
     void runHash(data, debouncedText);
     return invalidateHash;
   }, [mode, debouncedText, runHash, invalidateHash]);
@@ -215,6 +209,8 @@ export default function HashClient() {
       ? `${expectedDigest(expected).length} hex characters, so this checks against ${verify.algorithm}.`
       : EXPECTED_HINT;
 
+  const textBytes = useMemo(() => utf8ByteLength(text), [text]);
+
   const hasAnyDigest = useMemo(
     () => ALGORITHMS.some((alg) => digests[alg] !== ""),
     [digests]
@@ -269,7 +265,7 @@ export default function HashClient() {
               <Field
                 label="Text"
                 htmlFor="hash-text"
-                hint={`${formatBytes(byteSize(text))}`}
+                hint={formatBytes(textBytes)}
               >
                 <textarea
                   id="hash-text"
@@ -287,7 +283,6 @@ export default function HashClient() {
                 onFileText={handleFile}
                 label="Import file"
                 skipTextRead
-                className="group"
               >
                 <div className="well relative flex min-h-[150px] flex-col items-center justify-center gap-3 border-dashed p-6 text-center">
                   {file ? (
@@ -312,23 +307,11 @@ export default function HashClient() {
                       </Button>
                     </div>
                   ) : awaitedFile ? (
-                    <>
-                      <span className="text-sm font-semibold text-foreground">
-                        Drop <span className="break-all font-mono">{awaitedFile}</span> here
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        or choose Import file to browse
-                      </span>
-                    </>
+                    <span className="text-sm font-semibold text-foreground">
+                      Drop <span className="break-all font-mono">{awaitedFile}</span> here
+                    </span>
                   ) : (
-                    <>
-                      <span className="text-sm font-semibold text-foreground">
-                        Drop file here
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        or choose Import file to browse
-                      </span>
-                    </>
+                    <span className="text-sm font-semibold text-foreground">Drop file here</span>
                   )}
                 </div>
               </FileDrop>

@@ -969,8 +969,29 @@
   --key-face: hsl(var(--destructive));
   --key-lip: color-mix(in oklab, hsl(var(--destructive)) 56%, var(--key-tint));
 }
+/* Only the rack uses tall keys. The icon supplies the family color.
+   The name and shortcut keep the theme's full text contrast. */
+@utility rack {
+  background: color-mix(in oklab, var(--rp-highlight-med) 84%, var(--key-tint));
+  box-shadow: inset 0 2px 5px var(--shade), 0 1px 0 var(--glint);
+}
+
 @utility key-tall {
+  --key-face: color-mix(in oklab, var(--rp-surface) 92%, currentColor);
+  --key-lip: color-mix(in oklab, var(--key-face) 62%, var(--key-tint));
   --key-travel: 4px;
+  background-image: linear-gradient(to bottom, transparent, color-mix(in oklab, currentColor 5%, transparent));
+
+  &:focus-visible {
+    outline-color: var(--rp-text);
+    outline-offset: -4px;
+  }
+
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
+    filter: none;
+    border-color: currentColor;
+    background-color: var(--rp-surface);
+  }
 }
 
 /* --- Indicator LED -------------------------------------------------------- */
@@ -1057,26 +1078,6 @@
   }
 }
 
-/* The pencil stroke under the home headline draws itself once. */
-@keyframes hero-stroke {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.hero-stroke {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  opacity: 0.85;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hero-stroke {
-    animation: hero-stroke 900ms 280ms var(--ease-out-soft) both;
-  }
-}
-
 /* Every link here is a full page load (each route carries its own CSP), so
    pages cross-fade instead of flashing. The opt-in rule itself
    (`@view-transition { navigation: auto }`) is added by a script in the root
@@ -1100,7 +1101,9 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Even a fraction of a millisecond makes SVG layout measure stale
+       transforms when Mermaid fits its viewBox to the diagram. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

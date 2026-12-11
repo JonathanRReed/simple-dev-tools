@@ -19,9 +19,9 @@ export interface FieldProps extends React.HTMLAttributes<HTMLDivElement> {
 const Field = React.forwardRef<HTMLDivElement, FieldProps>(
   ({ label, htmlFor, hint, error, action, className, children, ...props }, ref) => (
     <div ref={ref} className={cn("flex flex-col gap-1.5", className)} {...props}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={htmlFor}>{label}</Label>
-        {action ? <div className="flex items-center gap-1">{action}</div> : null}
+        {action ? <div className="flex min-w-0 flex-wrap items-center gap-2">{action}</div> : null}
       </div>
       {children}
       {error ? (

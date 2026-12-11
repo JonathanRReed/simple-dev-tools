@@ -3,7 +3,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Command as CommandPrimitive } from "cmdk";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -34,8 +34,9 @@ const CommandDialog = ({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
       <DialogPrimitive.Content
-        className="fixed left-1/2 top-[14%] z-50 w-[92vw] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover shadow-pop data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=open]:duration-150"
+        className="fixed left-1/2 top-[4dvh] sm:top-[12dvh] z-50 w-[92vw] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover shadow-pop data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=open]:duration-150"
         aria-label="Command palette"
+        aria-describedby={undefined}
       >
         <DialogPrimitive.Title className="sr-only">Command palette</DialogPrimitive.Title>
         <Command filter={filter} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-input-wrapper]_svg]:size-4 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:size-4">
@@ -50,16 +51,22 @@ const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
-  <div className="flex items-center border-b border-border px-4" cmdk-input-wrapper="">
+  <div className="flex items-center border-b border-border pl-4 pr-1 focus-within:border-ring" cmdk-input-wrapper="">
     <Search className="mr-2 size-4 shrink-0 text-muted-foreground" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
-        "flex h-12 w-full rounded-none !border-0 !bg-transparent py-3 text-base !shadow-none !outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
+        "flex h-13 min-w-0 flex-1 rounded-none !border-0 !bg-transparent py-3 text-base !shadow-none !outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
         className
       )}
       {...props}
     />
+    <DialogPrimitive.Close
+      className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:-outline-offset-2"
+      aria-label="Close"
+    >
+      <X aria-hidden="true" />
+    </DialogPrimitive.Close>
   </div>
 ));
 CommandInput.displayName = CommandPrimitive.Input.displayName;
@@ -70,7 +77,7 @@ const CommandList = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <CommandPrimitive.List
     ref={ref}
-    className={cn("max-h-[min(60vh,28rem)] overflow-y-auto overflow-x-hidden p-1.5", className)}
+    className={cn("max-h-[min(65dvh,28rem)] overscroll-contain overflow-y-auto overflow-x-hidden p-1.5", className)}
     {...props}
   />
 ));
@@ -121,7 +128,7 @@ const CommandItem = React.forwardRef<
     className={cn(
       "relative flex cursor-pointer select-none items-center gap-2.5 rounded-md px-2 py-2 text-sm outline-none",
       "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
-      "data-[selected=true]:bg-secondary data-[selected=true]:text-secondary-foreground",
+      "data-[selected=true]:shadow-[inset_3px_0_hsl(var(--primary))] data-[selected=true]:bg-secondary data-[selected=true]:text-secondary-foreground",
       className
     )}
     {...props}
