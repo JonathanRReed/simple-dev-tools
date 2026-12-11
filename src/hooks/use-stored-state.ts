@@ -119,15 +119,4 @@ export function useStoredState(
   return [value, update, clear, load] as const;
 }
 
-/**
- * Debounce a rapidly-changing value. Replaces the ad-hoc setTimeout debounce
- * effects previously duplicated across four tools.
- */
-export function useDebounced<T>(value: T, delayMs = 250): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
+export { useDebounced } from "./use-debounced";

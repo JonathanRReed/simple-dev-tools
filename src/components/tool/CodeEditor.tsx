@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CodeMirror, { EditorView, type Extension } from "@uiw/react-codemirror";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
-import { sql, SQLite } from "@codemirror/lang-sql";
 import { tags as t } from "@lezer/highlight";
 import { useTheme } from "next-themes";
 
@@ -91,6 +90,21 @@ export default function CodeEditor({
   const active = resolveAppThemeId(theme, resolvedTheme);
   // CodeMirror needs to know whether the surface is light for its own defaults.
   const isLight = isLightTheme(active);
+  const [sqlExtension, setSqlExtension] = useState<Extension | null>(null);
+
+  useEffect(() => {
+    if (language !== "sql") return;
+    let cancelled = false;
+    // Keep the editor usable without syntax highlighting if the chunk is offline.
+    void import("@codemirror/lang-sql")
+      .then(({ sql, SQLite }) => {
+        if (!cancelled) setSqlExtension(sql({ dialect: SQLite }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
 
   // Passed as the `theme` prop, not an extension: @uiw/react-codemirror applies
   // its own light theme by default, and an extension does not displace it —
@@ -159,10 +173,10 @@ export default function CodeEditor({
       EditorView.lineWrapping,
       EditorView.contentAttributes.of(attributes),
     ];
-    if (language === "sql") list.push(sql({ dialect: SQLite }));
+    if (language === "sql" && sqlExtension) list.push(sqlExtension);
     if (language === "mermaid") list.push(mermaidLanguage);
     return list;
-  }, [language, id, ariaLabel]);
+  }, [language, sqlExtension, id, ariaLabel]);
 
   return (
     <CodeMirror
