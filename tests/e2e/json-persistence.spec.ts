@@ -68,6 +68,22 @@ test('flushes a format change when leaving before the persistence delay', async 
   await expect(page.getByText('Valid CSV.', { exact: true })).toBeVisible();
 });
 
+test('a pending first edit cannot undo Reset in another tab', async ({ page, context }) => {
+  const other = await context.newPage();
+  await Promise.all([page.goto('/tools/json/'), other.goto('/tools/json/')]);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  const source = page.getByRole('textbox', { name: 'Source', exact: true });
+  await source.fill('{}');
+  await page.clock.runFor(250);
+  await expect(page.getByText('Valid JSON.', { exact: true })).toBeVisible();
+  await other.getByRole('button', { name: 'Reset', exact: true }).click();
+  await page.clock.runFor(51);
+  await other.reload();
+  await expect(other.getByRole('textbox', { name: 'Source', exact: true })).toHaveValue('');
+  expect(await other.evaluate(() => localStorage.getItem('sdt:json:source'))).toBeNull();
+});
+
 test('reset clears saved input and formats without a pending write restoring them', async ({ page }) => {
   await page.goto('/tools/json/');
   await sourceButton(page, 'CSV').click();
