@@ -5,6 +5,9 @@ import { useDisplacedDraft, type DisplacedDraftOptions } from "@/hooks/displaced
 /** How long to wait after the last keystroke before writing to localStorage. */
 const PERSIST_DELAY_MS = 300;
 
+// The first edit may still be pending when another tab resets an already empty key.
+const resetKey = (key: string) => `${key}:reset`;
+
 /**
  * React state backed by localStorage, with the guarded semantics every tool
  * previously re-implemented by hand: SSR-safe reads, private-mode/quota-safe
@@ -34,7 +37,7 @@ export function useStoredState(
 ): [string, (value: string) => void, () => void, (incoming: string) => void] {
   const [value, setValue] = useState(initialValue);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<{ key: string; value: string } | null>(null);
+  const pending = useRef<{ key: string; value: string; reset: string | null } | null>(null);
   const { load: keepIncoming, drop } = useDisplacedDraft(key, initialValue, (restored) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -51,6 +54,7 @@ export function useStoredState(
     if (!next) return;
     pending.current = null;
     try {
+      if (window.localStorage.getItem(resetKey(next.key)) !== next.reset) return;
       window.localStorage.setItem(next.key, next.value);
     } catch {
       /* ignore (private mode / quota) */
@@ -82,7 +86,13 @@ export function useStoredState(
   const update = useCallback(
     (next: string) => {
       setValue(next);
-      pending.current = { key, value: next };
+      let reset = null;
+      try {
+        reset = window.localStorage.getItem(resetKey(key));
+      } catch {
+        /* storage unavailable */
+      }
+      pending.current = { key, value: next, reset };
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(flush, PERSIST_DELAY_MS);
     },
@@ -110,6 +120,7 @@ export function useStoredState(
     pending.current = null;
     try {
       window.localStorage.removeItem(key);
+      window.localStorage.setItem(resetKey(key), crypto.randomUUID());
     } catch {
       /* ignore */
     }
